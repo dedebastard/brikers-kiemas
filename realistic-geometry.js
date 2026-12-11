@@ -80,19 +80,21 @@ export function expandTraceInstances(mesh,{camera=null}={}){
 
 // The 256 px mineral normal noise averages out in raster mipmaps but reads as
 // grain under path tracing, so traced copies drop it.
-const traceMaterials=new Map();
+// Yard surfaces may switch to the mineral normal later, so they always get a copy.
+let traceMaterials=new Map(),nextTraceMaterials=null;
 function stripTraceNormal(copy,material){copy.copy(material);if(material.normalMap?.userData.skipInTrace)copy.normalMap=null;return copy;}
 function traceMaterial(material){
  if(Array.isArray(material))return material.map(traceMaterial);
- if(!traceMaterials.has(material)&&!material?.normalMap?.userData.skipInTrace)return material;
- if(!traceMaterials.has(material))traceMaterials.set(material,material.clone());
- return stripTraceNormal(traceMaterials.get(material),material);
+ if(!material?.isMeshStandardMaterial||!('stoneZone' in material.userData)&&!material.normalMap?.userData.skipInTrace)return material;
+ let copy=nextTraceMaterials?.get(material)??traceMaterials.get(material);
+ try{copy??=material.clone();stripTraceNormal(copy,material);}catch(error){console.warn('Realistinis vaizdas:',error);return material;}
+ (nextTraceMaterials??traceMaterials).set(material,copy);return copy;
 }
 // Call before re-uploading materials so colour and surface edits reach the traced copies.
 export function syncTraceMaterials(){traceMaterials.forEach((copy,material)=>stripTraceNormal(copy,material));}
 
 export function captureTraceScene(scene,camera=null,prepareInstance=null){
- scene.updateMatrixWorld(true);
+ scene.updateMatrixWorld(true);nextTraceMaterials=new Map();
  const traced=new T.Scene(),owned=[];
  traced.background=scene.background;traced.environment=scene.userData.traceEnvironment??scene.environment;
  traced.backgroundIntensity=scene.backgroundIntensity;traced.environmentIntensity=scene.environmentIntensity;
@@ -105,6 +107,8 @@ export function captureTraceScene(scene,camera=null,prepareInstance=null){
   if(object.isInstancedMesh)owned.push(geometry);
   const mesh=new T.Mesh(geometry,traceMaterial(object.material));mesh.name=object.name;mesh.matrixAutoUpdate=false;mesh.matrix.copy(object.matrixWorld);mesh.matrixWorld.copy(object.matrixWorld);traced.add(mesh);
  });
+ // Keep only the copies this capture uses, so replaced paving materials are released.
+ traceMaterials=nextTraceMaterials;nextTraceMaterials=null;
  return {scene:traced,dispose(){owned.forEach(g=>g.dispose());}};
 }
 
