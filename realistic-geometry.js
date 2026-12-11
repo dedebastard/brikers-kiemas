@@ -78,19 +78,32 @@ export function expandTraceInstances(mesh,{camera=null}={}){
  return geometry;
 }
 
+// The 256 px mineral normal noise averages out in raster mipmaps but reads as
+// grain under path tracing, so traced copies drop it.
+const traceMaterials=new Map();
+function stripTraceNormal(copy,material){copy.copy(material);if(material.normalMap?.userData.skipInTrace)copy.normalMap=null;return copy;}
+function traceMaterial(material){
+ if(Array.isArray(material))return material.map(traceMaterial);
+ if(!traceMaterials.has(material)&&!material?.normalMap?.userData.skipInTrace)return material;
+ if(!traceMaterials.has(material))traceMaterials.set(material,material.clone());
+ return stripTraceNormal(traceMaterials.get(material),material);
+}
+// Call before re-uploading materials so colour and surface edits reach the traced copies.
+export function syncTraceMaterials(){traceMaterials.forEach((copy,material)=>stripTraceNormal(copy,material));}
+
 export function captureTraceScene(scene,camera=null,prepareInstance=null){
  scene.updateMatrixWorld(true);
  const traced=new T.Scene(),owned=[];
- traced.background=scene.background;traced.environment=scene.environment;
+ traced.background=scene.background;traced.environment=scene.userData.traceEnvironment??scene.environment;
  traced.backgroundIntensity=scene.backgroundIntensity;traced.environmentIntensity=scene.environmentIntensity;
  traced.backgroundRotation.copy(scene.backgroundRotation);traced.environmentRotation.copy(scene.environmentRotation);
  scene.traverseVisible(object=>{
-  if(object.isLight){const light=object.clone();light.position.setFromMatrixPosition(object.matrixWorld);if(object.target){light.target=new T.Object3D();light.target.position.setFromMatrixPosition(object.target.matrixWorld);traced.add(light.target);}traced.add(light);}
+  if(object.isLight){const light=object.clone();if(object.userData.trace){light.color.copy(object.userData.trace.color);light.intensity=object.userData.trace.intensity;}light.position.setFromMatrixPosition(object.matrixWorld);if(object.target){light.target=new T.Object3D();light.target.position.setFromMatrixPosition(object.target.matrixWorld);traced.add(light.target);}traced.add(light);}
   if(!object.isMesh)return;
   const geometry=object.isInstancedMesh?(prepareInstance?prepareInstance(object):expandTraceInstances(object,{camera})):object.geometry;
   if(!geometry)return;
   if(object.isInstancedMesh)owned.push(geometry);
-  const mesh=new T.Mesh(geometry,object.material);mesh.name=object.name;mesh.matrixAutoUpdate=false;mesh.matrix.copy(object.matrixWorld);mesh.matrixWorld.copy(object.matrixWorld);traced.add(mesh);
+  const mesh=new T.Mesh(geometry,traceMaterial(object.material));mesh.name=object.name;mesh.matrixAutoUpdate=false;mesh.matrix.copy(object.matrixWorld);mesh.matrixWorld.copy(object.matrixWorld);traced.add(mesh);
  });
  return {scene:traced,dispose(){owned.forEach(g=>g.dispose());}};
 }
@@ -98,7 +111,7 @@ export function captureTraceScene(scene,camera=null,prepareInstance=null){
 export async function captureTraceSceneAsync(scene,camera,worker){
  const jobs=[],owned=[];
  const capture=captureTraceScene(scene,camera,mesh=>{
-  const world=mesh.matrixWorld.clone(),material=mesh.material;
+  const world=mesh.matrixWorld.clone(),material=traceMaterial(mesh.material);
   jobs.push(worker.expand(mesh,camera).then(geometry=>{
    owned.push(geometry);const object=new T.Mesh(geometry,material);object.matrixAutoUpdate=false;object.matrix.copy(world);object.matrixWorld.copy(world);capture.scene.add(object);
   }));
@@ -117,7 +130,7 @@ export function makeMineralNormal(){
   const n=new T.Vector3((height(-1,0)-height(1,0))*.3,(height(0,-1)-height(0,1))*.3,1).normalize(),i=(y*size+x)*4;
   data.set([Math.round((n.x*.5+.5)*255),Math.round((n.y*.5+.5)*255),Math.round((n.z*.5+.5)*255),255],i);
  }
- const texture=new T.DataTexture(data,size,size,T.RGBAFormat);texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(52,52);texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.needsUpdate=true;return texture;
+ const texture=new T.DataTexture(data,size,size,T.RGBAFormat);texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(52,52);texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;texture.userData.skipInTrace=true;texture.needsUpdate=true;return texture;
 }
 
 export function tuneRealHouse(root,normal){
