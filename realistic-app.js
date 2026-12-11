@@ -885,7 +885,10 @@ function updateGarageView(){
 
 function applySceneQuality(){
   const compact=mobileControls.compact,detail=isCloseView();
-  const ratio=Math.min(scenePixelRatio(view.clientWidth,view.clientHeight,devicePixelRatio,{compact,detail}),Math.sqrt((compact?950000:2350000)/Math.max(1,view.clientWidth*view.clientHeight)));
+  // Frames are drawn only when something changes, so computers get the full screen
+  // resolution (up to 4.2 MP, as in scene-quality.js); phones keep a lighter cap.
+  const full=scenePixelRatio(view.clientWidth,view.clientHeight,devicePixelRatio,{compact,detail});
+  const ratio=compact?Math.min(full,Math.sqrt(950000/Math.max(1,view.clientWidth*view.clientHeight))):full;
   if(Math.abs(renderer.getPixelRatio()-ratio)>.001){renderer.setPixelRatio(ratio);if(composer)composer.setPixelRatio(ratio);}
   const size=Math.min(SCENE_QUALITY.shadow,renderer.capabilities.maxTextureSize);
   if(shadowLight.shadow.mapSize.x!==size){
