@@ -7,6 +7,9 @@ export class PreviewAO extends ContactAOPass {
     this.viewMatrix=new Matrix4();
     this.projection=new Matrix4();
     this.invalid=true;
+    // Still frames shift the camera by a fraction of a pixel. The blurred contact
+    // shading from the first frame is kept for them.
+    this.hold=false;
   }
   setSize(width,height){
     super.setSize(width,height);
@@ -14,7 +17,7 @@ export class PreviewAO extends ContactAOPass {
   }
   render(renderer,writeBuffer,readBuffer){
     const camera=this.camera;
-    if(this.invalid || !this.viewMatrix.equals(camera.matrixWorldInverse) || !this.projection.equals(camera.projectionMatrix)){
+    if(this.invalid || (!this.hold && (!this.viewMatrix.equals(camera.matrixWorldInverse) || !this.projection.equals(camera.projectionMatrix)))){
       super.render(renderer,writeBuffer,readBuffer);
       this.viewMatrix.copy(camera.matrixWorldInverse);this.projection.copy(camera.projectionMatrix);
       this.invalid=false;
