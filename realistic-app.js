@@ -2,8 +2,8 @@ import {upgradeArchitecture} from './architecture.js';
 import {createMeadow,createGarden} from './planting.js';
 import {createContactMap,applyGroundLighting} from './surface-light.js';
 import {PreviewAO} from './preview-ao.js';
-import {afternoonSky,splitTraceSun} from './afternoon-sky.js';
-import {createRealisticRenderer} from './realistic-renderer.js';
+import {afternoonSky} from './afternoon-sky.js';
+import {installSoftSunShadows,fitSunPenumbra,separateSunFromSky,dimInteriors} from './realistic-light.js';
 import {makeMineralNormal,tuneRealHouse} from './realistic-geometry.js';
 import {validFacadeColour,facadeColourLabel,createFacadePainter,installFacadeControls} from './house-colour.js';
 import { installMobileControls } from './mobile-controls.js';
@@ -40,6 +40,7 @@ const MAX_PAVING_COLOURS=4;
 const validColourLayout=value=>Object.hasOwn(COLOUR_LAYOUT_NAMES,value)?value:'single';
 const state = { house:'test', facadeColor:'original', product:'victorian', zone: 'main', main: 'grey', colourLayout:'single', extraColours:[], border: 'quadro-grey', kerb:'quadroLow', mode: 'yard', camera: 'perspective' };
 const STORAGE_KEY = 'brikers-victorian-studio-realistic-v1';
+const SUN_ANGULAR_RADIUS=.01; // radians, about twice the real sun: shadow edges soften with distance from what casts them
 const rememberedPatterns=Object.create(null);
 const COLOURMIX_IDS = {silver:'silver','komo-silver':'silver','dekor240-comfort-silver':'silver',moon:'moon','komo-moon':'moon','dekor240-comfort-moon':'moon','soho-moon':'moon','quadro-silver':'silver','quadro-moon':'moon',
  bronze:'bronze','dekor240-comfort-bronze':'bronze','tetris-bronze':'bronze','tetris-t-bronze':'bronze',
@@ -257,7 +258,7 @@ function isColorAllowed(id){return state.zone==='border'?kerbColors().includes(i
 function usesAtlas(id,productId=state.product){return usesPhotoAtlas(id)||(productId==='barons240Comfort'&&id==='barons-white-mix');}
 
 
-let testHouse,paintFacade,realisticRenderer,realismNormal,meadow,contactMap;
+let testHouse,paintFacade,realismNormal,meadow,contactMap;
 let renderer, controls, camera, yardScene, catalogue, colorRecords;
 let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
@@ -487,7 +488,6 @@ function setSurface(material, id) {
   if(!material.normalMap&&realismNormal){material.normalMap=realismNormal;material.normalScale.set(.55,.55);material.needsUpdate=true;}
   if(material.normalMap!==realismNormal)material.normalScale.set(1.25,1.25);
   if(contactMap&&material!==productMaterial)applyGroundLighting(material,contactMap,true);
-  realisticRenderer?.materialsChanged();
 }
 
 function prepareConcreteDetail(){
@@ -748,7 +748,7 @@ function createBorder(){
   border.geometry.computeBoundingBox();
   if(meadow)meadow.group.position.y=border.geometry.boundingBox.max.y-.015;
   border.castShadow=border.receiveShadow=true;border.userData.zone='border';yardScene.add(border);
-  shadowLight.shadow.needsUpdate=true;if(ssaoPass)ssaoPass.invalid=true;realisticRenderer?.geometryChanged();
+  shadowLight.shadow.needsUpdate=true;if(ssaoPass)ssaoPass.invalid=true;
 }
 
 function pavingFinish(id,index,productId=state.product){
@@ -826,7 +826,7 @@ async function createPaving(rebuildBorder=true,prepared=null){
     const base=makeTestHouseSand(testHouse.info,exclusions,sand,product.permeable?.051:JOINT_FILL_LEVEL,product.permeable?null:testHouse.surface);if(product.permeable)base.position.y=-.004;landscape.add(base);
     if(product.permeable){const grass=createLawnBlades(testHouse.surface.bounds,mobileControls.compact?38000:65000,(x,z)=>!testHouse.surface.contains(x,z)||!isGardenOpening(x,z,.008,state.product));grass.geometry.scale(1,.45,1);grass.position.y=.047;enableGarageDaylight(grass.material,garageLight,'blade');landscape.add(grass);}
   }
-  if(ssaoPass)ssaoPass.invalid=true;realisticRenderer?.geometryChanged();
+  if(ssaoPass)ssaoPass.invalid=true;
   updatePavingShadows();
   if(isCloseView())shadowLight.shadow.needsUpdate=true;
   requestRender();
@@ -859,7 +859,7 @@ function setCamera(presetName,force=false) {
   position.multiplyScalar(framing).add(target);
   camera.updateProjectionMatrix();
   camera.position.copy(position);controls.target.copy(target);controls.update();
-  applySceneQuality();realisticRenderer?.cameraChanged();
+  applySceneQuality();
   updateUI();requestRender();
 }
 
@@ -875,17 +875,6 @@ function setupDetailedRendering(){
   composer.setPixelRatio(renderer.getPixelRatio());
 }
 
-let previewScale=1,frameTime=16.7,frameWindow=0,previousFrame=0;
-function trackPreviewBudget(now,active){
-  if(!active){previousFrame=0;frameWindow=0;return;}
-  const dt=now-previousFrame;previousFrame=now;
-  if(dt<4||dt>120)return;
-  frameTime+=.12*(dt-frameTime);
-  if(++frameWindow<45)return;
-  frameWindow=0;
-  const next=frameTime>19.5?Math.max(.60,previewScale*.88):frameTime<14.5?Math.min(1,previewScale*1.06):previewScale;
-  if(Math.abs(next-previewScale)>.01){previewScale=next;applySceneQuality();}
-}
 function renderPreview(){
   if(composer){
     ssaoPass.detail=isCloseView();ssaoPass.overhead=state.camera==='overhead';composer.render();
@@ -899,7 +888,7 @@ function updateGarageView(){
 
 function applySceneQuality(){
   const compact=mobileControls.compact,detail=isCloseView();
-  const ratio=(realisticRenderer?.interactive?previewScale:1)*Math.min(scenePixelRatio(view.clientWidth,view.clientHeight,devicePixelRatio,{compact,detail}),Math.sqrt((compact?950000:2350000)/Math.max(1,view.clientWidth*view.clientHeight)));
+  const ratio=Math.min(scenePixelRatio(view.clientWidth,view.clientHeight,devicePixelRatio,{compact,detail}),Math.sqrt((compact?950000:2350000)/Math.max(1,view.clientWidth*view.clientHeight)));
   if(Math.abs(renderer.getPixelRatio()-ratio)>.001){renderer.setPixelRatio(ratio);if(composer)composer.setPixelRatio(ratio);}
   const size=Math.min(SCENE_QUALITY.shadow,renderer.capabilities.maxTextureSize);
   if(shadowLight.shadow.mapSize.x!==size){
@@ -911,13 +900,13 @@ function applySceneQuality(){
   if(shadowFraming!==framing||!shadowLight.shadow.map){
     shadowFraming=framing;
     updatePavingShadows();
-    fitHouseShadows(shadowLight,state.camera);
+    fitHouseShadows(shadowLight,state.camera);fitSunPenumbra(shadowLight,SUN_ANGULAR_RADIUS);
   }
   updateGarageView();
 }
 
 function renderScene(){
- if(realisticRenderer)realisticRenderer.render();else renderer.render(yardScene,camera);
+ renderPreview();
 }
 
 function requestRender() {
@@ -933,8 +922,6 @@ function renderFrame(now) {
     if(t===1)animation=null;
   }
   const moved=controls.update();
-  const wind=realisticRenderer?.interactive && !document.hidden && !matchMedia('(prefers-reduced-motion: reduce)').matches;
-  trackPreviewBudget(now,wind);meadow?.setTime(wind?now*.001:0);
   renderScene();
   if(state.mode==='yard') {
     const projected=new THREE.Vector3(...testHouse.info.hotspot).project(camera);
@@ -943,7 +930,7 @@ function renderFrame(now) {
     point.style.opacity=projected.z>1||Math.abs(projected.x)>.82||projected.y<-.45||state.camera!=='perspective'?'0':'1';
     point.style.pointerEvents=point.style.opacity==='0'?'none':'auto';
   }
-  if(animation || moved || wind || realisticRenderer?.needsFrame) requestRender();
+  if(animation || moved) requestRender();
 }
 
 function resize() {
@@ -1041,6 +1028,7 @@ async function init() {
   });
   productPicker=installProductPicker(document,{selected:state.product,onSelect:selectProduct});
   updatePatternPicker();
+  installSoftSunShadows();
   renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
   renderer.setPixelRatio(scenePixelRatio(view.clientWidth,view.clientHeight,devicePixelRatio,{compact:mobileControls.compact}));renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -1071,22 +1059,17 @@ async function init() {
 
   camera=new THREE.PerspectiveCamera(42,1,.08,250);
   controls = { target: new THREE.Vector3(), update() { camera.lookAt(this.target); return false; } };
-  const sun=new THREE.DirectionalLight('#ffdfb2',2.55);sun.radius=.075;sun.userData.angularRadius=.01;
+  const sun=new THREE.DirectionalLight('#ffdfb2',2.55);sun.radius=.075;
   const horizontal=Math.cos(sunElevation);
   sun.position.set(horizontal*Math.cos(desiredAzimuth),Math.sin(sunElevation),horizontal*Math.sin(desiredAzimuth)).multiplyScalar(36).add(new THREE.Vector3(6,0,0));
   sun.castShadow=true;sun.shadow.autoUpdate=false;
   sun.shadow.mapSize.setScalar(Math.min(SCENE_QUALITY.shadow,renderer.capabilities.maxTextureSize));sun.shadow.camera.left=-17;sun.shadow.camera.right=17;sun.shadow.camera.top=17;sun.shadow.camera.bottom=-17;
   sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.bias=-.000025;sun.shadow.normalBias=.002;sun.shadow.radius=3;
   sun.target.position.set(6,0,0);yardScene.add(sun,sun.target);shadowLight=sun;
-  // The tracer samples the sun only through this light; its share of the HDR sun moves here.
-  const traceSun=splitTraceSun(outdoorHDR);
-  if(traceSun){
-    const rgb=sun.color.clone().multiplyScalar(sun.intensity).add(traceSun.irradiance.multiplyScalar(yardScene.environmentIntensity));
-    const intensity=Math.max(rgb.r,rgb.g,rgb.b);
-    yardScene.userData.traceEnvironment=traceSun.environment;
-    sun.userData.trace={color:rgb.multiplyScalar(1/intensity),intensity};
-  }
-  yardScene.add(new THREE.HemisphereLight('#eff4ff','#7f755e',.35));
+  // Sun and sky light balanced like the path-traced reference: the HDR sun shines
+  // through the shadow-casting light, and window interiors get little sky light.
+  separateSunFromSky(yardScene,sun,outdoorHDR);
+  dimInteriors(testHouse.root,yardScene);
   mainMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});
   borderMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});
   enableTactileUV(mainMaterial);enableStandardTone(mainMaterial);enableTactileUV(borderMaterial);
@@ -1096,11 +1079,10 @@ async function init() {
   enableGarageDaylight(mainMaterial,garageLight,'paver');
   enableGarageDaylight(borderMaterial,garageLight,'kerb');
   setSurface(mainMaterial,state.main);setSurface(borderMaterial,state.border);setSurface(productMaterial,state[state.zone]);
-  realisticRenderer=createRealisticRenderer({renderer,scene:yardScene,camera,renderPreview,onQualityChange:applySceneQuality,requestFrame:requestRender,onStatus:text=>{$('#realism-status').textContent=text;}});
   await createPaving();
   sceneReady=true;
   installFacadeControls(document,{value:state.facadeColor,onChange:colour=>{
-    state.facadeColor=colour;paintFacade(colour);realisticRenderer?.materialsChanged();persist();updateUI();requestRender();
+    state.facadeColor=colour;paintFacade(colour);persist();updateUI();requestRender();
   }});
   prepareConcreteDetail();
   const activePane=mobileControls.active;

@@ -23,10 +23,18 @@ export function createMeadow() {
   const time={value:0};
   material.onBeforeCompile=shader=>{
     shader.uniforms.meadowTime=time;
-    shader.vertexShader='uniform float meadowTime;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+    shader.vertexShader='uniform float meadowTime;\nvarying float meadowHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+      meadowHeight=position.y;
       float phase=dot(instanceMatrix[3].xz,vec2(.9,.45));
       transformed.x+=.085*position.y*position.y*(sin(meadowTime*1.6+phase)-sin(phase));`);
+    // Dense blades shade each other: little sun or sky reaches the lower half.
+    // The shadow map is far too coarse for blades, so darken the light with depth.
+    shader.fragmentShader='varying float meadowHeight;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      float meadowShade=mix(.45,1.0,smoothstep(.05,.95,meadowHeight));
+      reflectedLight.directDiffuse*=meadowShade;reflectedLight.directSpecular*=meadowShade;
+      reflectedLight.indirectDiffuse*=meadowShade;reflectedLight.indirectSpecular*=meadowShade;`);
   };
+  material.customProgramCacheKey=()=>'meadow-blade-shade';
   const clumpParts=[blade,blade.clone().scale(.83,.86,.83).rotateY(2.14).translate(.055,0,.02),
     blade.clone().scale(.74,.75,.74).rotateY(4.16).translate(-.04,0,.025)];
   const clump=mergeGeometries(clumpParts);clumpParts.forEach(g=>g.dispose());

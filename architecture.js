@@ -69,8 +69,10 @@ function garage({frame,w,h},concrete,root){
 function windowUnit({frame,w,h},glass){
   const {box,piece,finish}=assembly(frame);
   const alu=new T.MeshStandardMaterial({color:0x32373a,roughness:.36,metalness:.67});
-  const lining=new T.MeshStandardMaterial({color:0x776d62,roughness:.94});
-  const linen=new T.MeshStandardMaterial({color:0xd3c8b3,roughness:1,side:T.DoubleSide});
+  // userData.interior: inside the closed window box, so little sky light reaches them.
+  const lining=new T.MeshStandardMaterial({name:'Window lining',color:0x776d62,roughness:.94});
+  const linen=new T.MeshStandardMaterial({name:'Curtain linen',color:0xd3c8b3,roughness:1,side:T.DoubleSide});
+  lining.userData.interior=linen.userData.interior=true;
   for(const s of [-1,1])box(alu,s*(w/2-.018),h/2,-.063,.036,h,.13);
   for(const y of [.018,h-.018])box(alu,0,y,-.063,w-.07,.036,.13);
   for(const z of [-.07,-.092])box(glass,0,h/2,z,w-.066,h-.066,.004);
