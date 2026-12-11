@@ -2,6 +2,7 @@ import { COLOURMIX_GLSL, plainPhotoUV } from './colourmix.js';
 import * as THREE from 'three';
 import { TACTILE_PROFILE } from './tactile-profile.js';
 import { projectSurfaceUV } from './paving.js';
+import { stoneTint } from './stone-tone.js';
 
 const hash=(x,y)=>{let h=Math.imul(x+153,374761393)^Math.imul(y+923,668265263);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;};
 const overlaps=(a,b)=>a[1]>b[0]&&a[0]<b[1]&&a[3]>b[2]&&a[2]<b[3];
@@ -54,14 +55,14 @@ export function makeTactileReliefData(bounds,exclusions,product,options={}){
   let clippedCount=0;
   for(let col=Math.floor(bounds[0]/product.width)-1;col<=Math.ceil(bounds[1]/product.width)+1;col++){
     for(let row=Math.floor(bounds[2]/product.depth)-1;row<=Math.ceil(bounds[3]/product.depth)+1;row++){
-      const cx=col*product.width,cz=row*product.depth,seed=hash(col,row),brightness=.97+seed*.055;
+      const cx=col*product.width,cz=row*product.depth,seed=hash(col,row),tint=stoneTint(seed);
       if(options.acceptTile&&!options.acceptTile(cx,cz,col,row))continue;
       for(const [dx,dz] of centres){
         const x=cx+dx,z=cz+dz,box=[x-radius,x+radius,z-radius,z+radius];
         if(options.surface&&options.surface.classify(box)!==2)continue;
         if(!overlaps(box,bounds)||exclusions.some(r=>contained(box,r)))continue;
         const holes=exclusions.filter(r=>overlaps(box,r));
-        if(contained(box,bounds)&&!holes.length){instances.push({x,z,cx,cz,seed,brightness});continue;}
+        if(contained(box,bounds)&&!holes.length){instances.push({x,z,cx,cz,seed,tint});continue;}
         const before=clipped.positions.length;
         function emit(poly){
           for(let i=1;i<poly.length-1;i++){
@@ -71,7 +72,7 @@ export function makeTactileReliefData(bounds,exclusions,product,options={}){
               clipped.positions.push(...p.slice(0,3));clipped.normals.push(...n);
               const uv=projectSurfaceUV(...p.slice(0,3),...n,cx,cz,seed);
               clipped.uvs.push(...(options.plainPhoto?plainPhotoUV(...uv,seed):uv));
-              clipped.colors.push(brightness,brightness,brightness);
+              clipped.colors.push(...tint);
             }
           }
         }
@@ -165,7 +166,7 @@ export function createTactileRelief(bounds,exclusions,product,material,options={
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(template.positions.length).fill(1),3));
     const tileData=new Float32Array(instances.length*3),mesh=new THREE.InstancedMesh(geometry,material,instances.length),matrix=new THREE.Matrix4(),color=new THREE.Color();
     instances.forEach((p,i)=>{
-      mesh.setMatrixAt(i,matrix.makeTranslation(p.x,TACTILE_PROFILE.baseY,p.z));mesh.setColorAt(i,color.setRGB(p.brightness,p.brightness,p.brightness));
+      mesh.setMatrixAt(i,matrix.makeTranslation(p.x,TACTILE_PROFILE.baseY,p.z));mesh.setColorAt(i,color.setRGB(...p.tint));
       tileData.set([p.cx,p.cz,p.seed],i*3);
     });
     geometry.setAttribute('tactileTile',new THREE.InstancedBufferAttribute(tileData,3));

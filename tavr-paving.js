@@ -1,6 +1,7 @@
 import { photoAtlasUV, plainPhotoUV, profilePieces, profilePieceAt, pieceUV } from './colourmix.js';
 import { TAVR_PROFILES } from './tavr-profiles.js';
 import { profileWithJointClearance } from './paving-joints.js';
+import { stoneLightness, stoneTint } from './stone-tone.js';
 
 function hash(x,y){let h=Math.imul(x+153,374761393)^Math.imul(y+923,668265263);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;}
 function clip(poly,axis,boundary,greater){
@@ -66,7 +67,7 @@ export function makeProfilePavingData(bounds,exclusions,product,sourceTemplate,o
     const finishes=options.pickFinish&&atlasPieces.map(piece=>tile.finish??
       options.pickFinish(tile.x+piece.cx,tile.z+piece.cz,tile.col,tile.col===undefined?undefined:tile.row,piece.index,triangleSide));
     if(instanceFull&&!tile.clipped){instances.push({x:tile.x,z:tile.z,seed:tile.seed,...(tile.tone===undefined?{}:{tone:tile.tone}),...(finishes?{finish:finishes[0]}:{})});count++;continue;}
-    const before=length,angle=Math.floor(tile.seed*6)*Math.PI/3,cos=Math.cos(angle),sin=Math.sin(angle),uOffset=tile.seed*3.137,vOffset=((tile.seed*7.719)%1)*3.913,brightness=.97+tile.seed*.055;
+    const before=length,angle=Math.floor(tile.seed*6)*Math.PI/3,cos=Math.cos(angle),sin=Math.sin(angle),uOffset=tile.seed*3.137,vOffset=((tile.seed*7.719)%1)*3.913,brightness=stoneLightness(tile.seed),tint=[0,0,0];
     function vertex(x,y,z,nx,ny,nz){
       if(length===capacity)grow();
       const k=length*3,j=length*2;
@@ -83,7 +84,7 @@ export function makeProfilePavingData(bounds,exclusions,product,sourceTemplate,o
         uvs[j]=uv[0];uvs[j+1]=uv[1];
       }
       const stoneBrightness=template.stoneBrightness?template.stoneBrightness(tile.seed,activePiece.index):brightness;
-      const shade=stoneBrightness*(tile.tone??1)*(ny<.1?.9:ny<.999?.97:1);colors[k]=colors[k+1]=colors[k+2]=shade;length++;
+      stoneTint(tile.seed,stoneBrightness*(tile.tone??1),ny<.1?.9:ny<.999?.97:1,tint);colors[k]=tint[0];colors[k+1]=tint[1];colors[k+2]=tint[2];length++;
     }
     function polygon(poly){
       for(let j=1;j<poly.length-1;j++){

@@ -19,6 +19,7 @@ import { patternsFor } from './laying-patterns.js';
 import { profileWithJointClearance } from './paving-joints.js';
 import { compactBermudaProfile } from './bermuda-render-profile.js';
 import { makeRectPattern, mergePatternParts, withStraightCut } from './pattern-meshes.js';
+import { stoneTint } from './stone-tone.js';
 const profileLoaders={
   luna360:()=>import('./luna-profiles.js').then(m=>m.LUNA_PROFILES),
   scandinavianMosaic6Modern:()=>import('./scandinavian-profile.js').then(m=>m.SCANDINAVIAN_PROFILES),
@@ -188,7 +189,7 @@ export function makePavingData(bounds, exclusions=[], productId='victorian', opt
       const uv=projectSurfaceUV(x,y,z,nx,ny,nz,cx,cz,seed);
       uvs.push(...((finish?.plainPhoto??options.plainPhoto)?plainPhotoUV(...uv,seed):uv));
     }
-    const brightness=(.97+seed*.055)*shade;colors.push(brightness,brightness,brightness);
+    const tint=stoneTint(seed,undefined,shade);colors.push(tint[0],tint[1],tint[2]);
   }
   function polygon(poly,cx,cz,seed) {
     if(poly.length<3||area(poly)<1e-9)return;

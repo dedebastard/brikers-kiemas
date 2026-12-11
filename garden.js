@@ -2,6 +2,7 @@ import { profilePieces, profilePieceAt, pieceUV } from './colourmix.js';
 import * as THREE from 'three';
 import {GARDEN_PROFILE} from './garden-profile.js';
 import {GARDEN200_PROFILE} from './garden200-profile.js';
+import {stoneLightness,stoneTint} from './stone-tone.js';
 
 function inRing(x,z,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
   const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
@@ -29,7 +30,7 @@ export function createGardenInstances(data,material){
   geometry.setAttribute('colourmixLocalUV',new THREE.Float32BufferAttribute(atlasUV,2));geometry.setAttribute('colourmixPiece',new THREE.Float32BufferAttribute(atlasPiece,1));
 
   const tileData=new Float32Array(instances.length*3),mesh=new THREE.InstancedMesh(geometry,material,instances.length),matrix=new THREE.Matrix4(),color=new THREE.Color();
-  instances.forEach((p,i)=>{mesh.setMatrixAt(i,matrix.makeTranslation(p.x,0,p.z));const brightness=(.97+p.seed*.055)*(p.tone??1);mesh.setColorAt(i,color.setRGB(brightness,brightness,brightness));tileData.set([p.x,p.z,p.seed],i*3);});
+  instances.forEach((p,i)=>{mesh.setMatrixAt(i,matrix.makeTranslation(p.x,0,p.z));mesh.setColorAt(i,color.setRGB(...stoneTint(p.seed,stoneLightness(p.seed)*(p.tone??1))));tileData.set([p.x,p.z,p.seed],i*3);});
   geometry.setAttribute('tactileTile',new THREE.InstancedBufferAttribute(tileData,3));
   mesh.instanceMatrix.needsUpdate=mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.castShadow=mesh.receiveShadow=true;return mesh;
 }
