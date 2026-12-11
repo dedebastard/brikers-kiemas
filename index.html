@@ -11,14 +11,13 @@
   <link rel="stylesheet" href="./product-picker.css">
   <link rel="stylesheet" href="./mobile.css">
   <link rel="stylesheet" href="./house-colour.css">
-  <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/"}}</script>
+  <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/","three/examples/jsm/":"./vendor/"}}</script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="Brikers kiemo studija">BRIKERS<span></span></a>
     <span class="brand-divider"></span><span class="studio-label">KIEMO STUDIJA</span>
     <a class="own-yard-link" id="own-yard-link" href="./mano-kiemas.html"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="3.5"/></svg>Mano kiemas</a>
-    <a class="preview-tag" href="./realistic.html">Realistinis vaizdas</a>
     <button class="save-button" id="save-config" aria-label="Išsaugoti pasirinkimą"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg><span>Išsaugoti pasirinkimą</span></button>
   </header>
 
@@ -35,7 +34,6 @@
         <div id="facade-colours" class="facade-grid" role="group" aria-label="Namo fasado spalvos"></div>
         <div class="facade-custom-row"><label for="facade-custom">Jūsų spalva</label><input id="facade-custom" type="color" value="#d7d3c9" disabled><span id="facade-selection">Pradinė</span></div>
         <button id="facade-reset" class="facade-reset" type="button" disabled>Atkurti pradinę spalvą</button>
-        <p><a href="./realistic.html">Išbandyti realistinį vaizdą</a></p>
       </section>
       <div class="config-paving">
       <section class="product-picker" id="product-picker" aria-labelledby="product-picker-title">
@@ -118,6 +116,6 @@
     </div>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./realistic-app.js"></script>
 </body>
 </html>

@@ -3,7 +3,7 @@ import {createMeadow,createGarden} from './planting.js';
 import {createContactMap,applyGroundLighting} from './surface-light.js';
 import {PreviewAO} from './preview-ao.js';
 import {afternoonSky} from './afternoon-sky.js';
-import {installSoftSunShadows,fitSunPenumbra,separateSunFromSky,dimInteriors} from './realistic-light.js';
+import {installSoftSunShadows,fitSunPenumbra,separateSunFromSky,dimInteriors,loadSkyBackdrop,BACKDROP_SCALE} from './realistic-light.js';
 import {makeMineralNormal,tuneRealHouse} from './realistic-geometry.js';
 import {validFacadeColour,facadeColourLabel,createFacadePainter,installFacadeControls} from './house-colour.js';
 import { installMobileControls } from './mobile-controls.js';
@@ -383,9 +383,6 @@ function selectPattern(id){
 }
 
 function updateUI() {
-  const compare=new URLSearchParams({product:state.product,main:state.main,border:state.border,kerb:state.kerb,pattern:currentPattern(),facade:state.facadeColor,colourLayout:state.colourLayout,extraColours:state.extraColours.join(',')});
-  document.querySelectorAll('[data-classic-link]').forEach(link=>link.href='./?'+compare);
-
   const photoLink=$('#own-yard-link');
   if(photoLink)photoLink.href='./mano-kiemas.html?'+new URLSearchParams({product:state.product,main:state.main,pattern:currentPattern(),facade:state.facadeColor});
   const kerb=kerbPresentation(state.kerb);
@@ -1036,12 +1033,17 @@ async function init() {
   yardScene=new THREE.Scene();yardScene.background=new THREE.Color('#dce5e4');yardScene.fog=null;
   concreteGrain=createConcreteGrain();realismNormal=makeMineralNormal();
   garageLight=createGarageDaylight();
-  const paletteReady=readJSON('./assets/catalogue.json').then(data=>{
-    catalogue=data;colorRecords=makeColorRecords(data);
-    return Promise.all([state.main,...state.extraColours,state.border].map(loadColorTexture));
-  });
-  const [outdoorHDR,lighting]=await Promise.all([
-    new HDRLoader().loadAsync(mobileControls.compact?'./assets/meadow-2-1k.hdr':'./assets/meadow-2-4k.hdr'),readJSON('./assets/outdoor-lighting.json'),
+  const catalogueReady=readJSON('./assets/catalogue.json').then(data=>{catalogue=data;colorRecords=makeColorRecords(data);});
+  const paletteReady=catalogueReady.then(()=>Promise.all([state.main,...state.extraColours,state.border].map(loadColorTexture)));
+  // The paving needs only the plan and the catalogue, so the worker lays it while the model and light load.
+  const pavingReady=Promise.all([readJSON('./assets/test-house-layout.json'),catalogueReady]).then(([info])=>{
+    pavingBuilder??=createPavingBuilder(info.pavingTriangles);return pavingBuilder(pavingSpec());
+  }).catch(()=>null);
+  // Light from the small HDR; the sharp sky and trees behind the house come from a baked image.
+  const [outdoorHDR,backdrop,lighting]=await Promise.all([
+    new HDRLoader().loadAsync('./assets/meadow-2-1k.hdr'),
+    loadSkyBackdrop(mobileControls.compact?'./assets/meadow-2-backdrop-2k.webp':'./assets/meadow-2-backdrop-4k.webp'),
+    readJSON('./assets/outdoor-lighting.json'),
     buildHouse(),paletteReady
   ]);
   outdoorHDR.mapping=THREE.EquirectangularReflectionMapping;
@@ -1054,7 +1056,7 @@ async function init() {
   const sunElevation=THREE.MathUtils.degToRad(30);
   afternoonSky(outdoorHDR,Math.asin(sourceSun.y),sunElevation);
   yardScene.environment=outdoorHDR;yardScene.environmentIntensity=.60;
-  yardScene.background=outdoorHDR;yardScene.backgroundBlurriness=0;
+  yardScene.background=backdrop;yardScene.backgroundIntensity=BACKDROP_SCALE;yardScene.backgroundBlurriness=0;
   yardScene.environmentRotation.y=yardScene.backgroundRotation.y=environmentYaw;
 
   camera=new THREE.PerspectiveCamera(42,1,.08,250);
@@ -1079,7 +1081,7 @@ async function init() {
   enableGarageDaylight(mainMaterial,garageLight,'paver');
   enableGarageDaylight(borderMaterial,garageLight,'kerb');
   setSurface(mainMaterial,state.main);setSurface(borderMaterial,state.border);setSurface(productMaterial,state[state.zone]);
-  await createPaving();
+  await createPaving(true,await pavingReady);
   sceneReady=true;
   installFacadeControls(document,{value:state.facadeColor,onChange:colour=>{
     state.facadeColor=colour;paintFacade(colour);persist();updateUI();requestRender();
