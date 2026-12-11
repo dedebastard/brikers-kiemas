@@ -32,6 +32,8 @@ import { createTactileRelief, enableTactileUV } from './tactile.js';
 import { GARDEN_COLORS } from './garden-profile.js';
 import { createGardenInstances, isGardenOpening } from './garden.js';
 import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, JOINT_FILL_LEVEL } from './paving-joints.js';
+import { enableJointShade } from './joint-shade.js';
+import { createStillFrame, STILL_OFFSETS } from './still-frame.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -263,6 +265,8 @@ let renderer, controls, camera, yardScene, catalogue, colorRecords;
 let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
 let composer, ssaoPass, concreteGrain;
+let stillFrame=null, nextStillFrame=0;
+const stillSize=new THREE.Vector2();
 let pavingBuilder,pavingRevision=0,landscapeModel,shadowFraming,sceneReady=false,pavingLoading=false;
 const textures = new Map();
 const surfaceNormals = new Map();
@@ -383,8 +387,6 @@ function selectPattern(id){
 }
 
 function updateUI() {
-  const photoLink=$('#own-yard-link');
-  if(photoLink)photoLink.href='./mano-kiemas.html?'+new URLSearchParams({product:state.product,main:state.main,pattern:currentPattern(),facade:state.facadeColor});
   const kerb=kerbPresentation(state.kerb);
   const product=state.zone==='border'?kerb:PRODUCTS[state.product];
   $('#kerb-select').value=state.kerb;
@@ -672,7 +674,8 @@ async function selectProduct(id){
 async function buildHouse() {
   const [house, grassTex] = await Promise.all([loadTestHouse(renderer,concreteGrain),createGroundTexture()]);
   tuneRealHouse(house.root,realismNormal);upgradeArchitecture(house.root);contactMap=createContactMap(house);house.root.traverse(o=>{if(/^00_LAWN/.test(o.name))o.visible=false;});testHouse=house;paintFacade=createFacadePainter(house.root);paintFacade(state.facadeColor);yardScene.add(house.root);
-  lawnGroundMaterial=new THREE.MeshStandardMaterial({color:'#ffffff',map:grassTex,normalMap:realismNormal,normalScale:new THREE.Vector2(.5,.5),roughness:.96});
+  // The lawn photo is half dry leaves; tinted, it reads as a kept lawn from the yard views.
+  lawnGroundMaterial=new THREE.MeshStandardMaterial({color:'#c2edba',map:grassTex,normalMap:realismNormal,normalScale:new THREE.Vector2(.5,.5),roughness:.96});
   enableGarageDaylight(lawnGroundMaterial,garageLight,'lawn');
   applyGroundLighting(lawnGroundMaterial,contactMap);
   meadow=createMeadow();yardScene.add(meadow.group,createGarden());
@@ -757,7 +760,7 @@ function pavingMaterial(id){
   if(!extraPavingMaterials.has(id)){
     const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});
     enableTactileUV(material);enableStandardTone(material);grainControls.set(material,enableColourmixGrain(material));
-    enableGarageDaylight(material,garageLight,'paver');
+    enableGarageDaylight(material,garageLight,'paver');enableJointShade(material);
     material.userData.standardToneFloor.value=state.camera==='overhead'?.78:0;
     extraPavingMaterials.set(id,material);setSurface(material,id);
   }
@@ -838,22 +841,34 @@ function updatePavingShadows(){
   paving?.traverse(mesh=>{if(mesh.isMesh)mesh.castShadow=cast;});
 }
 
+// "Bendras vaizdas". Wide screens show the house in three-quarter view with the drive
+// filling the lower half. Tall screens (tablets, phones, narrow windows) turn toward
+// the garage drive, so the garage stays whole and the paving stays close; very
+// narrow ones step back a little. Shapes in between blend the two views.
+const WIDE_VIEW={position:[15.15,3.3,11.75],target:[9.05,.62,.65]};
+const TALL_VIEW={position:[16.15,3.7,14.37],target:[10.55,.65,.77]};
+function perspectiveView(aspect){
+  const blend=THREE.MathUtils.smoothstep(aspect,.72,1.3);
+  const target=new THREE.Vector3(...TALL_VIEW.target).lerp(new THREE.Vector3(...WIDE_VIEW.target),blend);
+  const offset=new THREE.Vector3(...TALL_VIEW.position).lerp(new THREE.Vector3(...WIDE_VIEW.position),blend).sub(target);
+  return {target,offset:offset.multiplyScalar(aspect<.72?Math.pow(.72/aspect,.75):1)};
+}
+
 function setCamera(presetName,force=false) {
   const preset=testHouse?.info.presets[presetName];if(!preset)return;
   if(!force&&presetName===state.camera)return;
   state.mode='yard';state.camera=presetName;animation=null;
   const aspect=view.clientWidth/Math.max(1,view.clientHeight);
   camera.clearViewOffset();camera.aspect=aspect;camera.near=.025;camera.far=250;camera.fov=42;
-  const target=new THREE.Vector3(...preset.target),position=new THREE.Vector3(...preset.position);
-  // Keep the garage paving crop from widening on landscape and fullscreen views.
-  let framing=presetName==='overhead'?Math.min(1,1.1/aspect)
-    :presetName==='kerb'?Math.min(1,1.8/aspect):Math.max(1,.95/aspect);
-  position.sub(target);
-  if(presetName==='perspective'&&mobileControls?.compact&&aspect<1){
-    target.set(9.4,.75,1.4);
-    framing=.78*Math.max(1,.57/aspect);
+  let target,position;
+  if(presetName==='perspective')({target,offset:position}=perspectiveView(aspect));
+  else{
+    target=new THREE.Vector3(...preset.target);position=new THREE.Vector3(...preset.position).sub(target);
+    // Keep the close crops from widening on landscape and fullscreen views.
+    position.multiplyScalar(presetName==='overhead'?Math.min(1,1.1/aspect)
+      :presetName==='kerb'?Math.min(1,1.8/aspect):Math.max(1,.95/aspect));
   }
-  position.multiplyScalar(framing).add(target);
+  position.add(target);
   camera.updateProjectionMatrix();
   camera.position.copy(position);controls.target.copy(target);controls.update();
   applySceneQuality();
@@ -870,12 +885,22 @@ function setupDetailedRendering(){
   composer.addPass(ssaoPass);composer.addPass(new OutputPass());
   composer.setSize(view.clientWidth,view.clientHeight);
   composer.setPixelRatio(renderer.getPixelRatio());
+  composer.renderToScreen=false;stillFrame=createStillFrame(renderer);
 }
 
-function renderPreview(){
-  if(composer){
-    ssaoPass.detail=isCloseView();ssaoPass.overhead=state.camera==='overhead';composer.render();
-  }else renderer.render(yardScene,camera);
+// After a change the usual frame is shown at once. While the view then stands still,
+// a few more frames with sub-pixel camera shifts are averaged into it (still-frame.js).
+function stillFrameCount(){return composer?16:1;}
+function renderPreview(sample=0){
+  if(!composer){renderer.render(yardScene,camera);return;}
+  ssaoPass.detail=isCloseView();ssaoPass.overhead=state.camera==='overhead';
+  if(sample){
+    const [x,y]=STILL_OFFSETS[sample],size=renderer.getDrawingBufferSize(stillSize);
+    camera.setViewOffset(size.x,size.y,x,y,size.x,size.y);ssaoPass.hold=true;
+  }
+  composer.render();
+  if(sample){camera.clearViewOffset();ssaoPass.hold=false;}
+  stillFrame.add(composer.readBuffer,sample);stillFrame.show();
 }
 function updateGarageView(){
   garageLight.blend.value=0;garageLight.detail.value=0;
@@ -905,11 +930,15 @@ function applySceneQuality(){
   updateGarageView();
 }
 
+// Downloads take the settled frame: the remaining still frames are drawn at once.
 function renderScene(){
- renderPreview();
+  if(!composer){renderPreview();return;}
+  while(nextStillFrame<stillFrameCount())renderPreview(nextStillFrame++);
+  stillFrame.show();
 }
 
 function requestRender() {
+  nextStillFrame=0;
   if(frameRequested || !renderer) return;
   frameRequested=true;requestAnimationFrame(renderFrame);
 }
@@ -922,7 +951,8 @@ function renderFrame(now) {
     if(t===1)animation=null;
   }
   const moved=controls.update();
-  renderScene();
+  if(nextStillFrame<stillFrameCount())renderPreview(nextStillFrame++);
+  canvas.dataset.stillFrames=nextStillFrame;
   if(state.mode==='yard') {
     const projected=new THREE.Vector3(...testHouse.info.hotspot).project(camera);
     const point=$('#paving-hotspot');
@@ -931,6 +961,7 @@ function renderFrame(now) {
     point.style.pointerEvents=point.style.opacity==='0'?'none':'auto';
   }
   if(animation || moved) requestRender();
+  else if(nextStillFrame<stillFrameCount()){frameRequested=true;requestAnimationFrame(renderFrame);}
 }
 
 function resize() {
@@ -1081,7 +1112,7 @@ async function init() {
   productMaterial=new THREE.MeshStandardMaterial({roughness:.9,metalness:0});
   enableTactileUV(productMaterial,true);
   for(const m of [mainMaterial,borderMaterial,productMaterial])grainControls.set(m,enableColourmixGrain(m));
-  enableGarageDaylight(mainMaterial,garageLight,'paver');
+  enableGarageDaylight(mainMaterial,garageLight,'paver');enableJointShade(mainMaterial);
   enableGarageDaylight(borderMaterial,garageLight,'kerb');
   setSurface(mainMaterial,state.main);setSurface(borderMaterial,state.border);setSurface(productMaterial,state[state.zone]);
   await createPaving(true,await pavingReady);
