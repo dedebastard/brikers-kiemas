@@ -92,11 +92,18 @@ export function fitSunPenumbra(light,angularRadius=.01){
   light.shadow.needsUpdate=true;
 }
 
+// Luminance of the HDR sun's irradiance as the 4k file delivered it (its sun texels
+// clip at the half-float limit, so it is half of what the 1k file gives). The view
+// was matched to the path-traced reference with this sun on every device size.
+const SUN_LUMINANCE=5.59;
+
 // The photographed sun is a few very bright HDR texels. Through image-based
 // lighting they became unshadowed sky light; move their light into the sun.
-export function separateSunFromSky(scene,sun,hdr){
+export function separateSunFromSky(scene,sun,hdr,sunLuminance=SUN_LUMINANCE){
   const split=splitTraceSun(hdr);if(!split)return false;
-  const rgb=sun.color.clone().multiplyScalar(sun.intensity).add(split.irradiance.multiplyScalar(scene.environmentIntensity));
+  const irradiance=split.irradiance,luminance=.2126*irradiance.r+.7152*irradiance.g+.0722*irradiance.b;
+  if(luminance>0)irradiance.multiplyScalar(sunLuminance/luminance);
+  const rgb=sun.color.clone().multiplyScalar(sun.intensity).add(irradiance.multiplyScalar(scene.environmentIntensity));
   const intensity=Math.max(rgb.r,rgb.g,rgb.b);
   sun.color.copy(rgb.multiplyScalar(1/intensity));sun.intensity=intensity;
   scene.environment=split.environment;
@@ -112,4 +119,17 @@ export function dimInteriors(root,scene,share=.15){
     if(!object.isMesh||!material?.isMeshStandardMaterial||!material.userData.interior)return;
     material.envMap=scene.environment;material.envMapIntensity=scene.environmentIntensity*share;material.needsUpdate=true;
   });
+}
+
+// The visible sky and trees: the 4k HDR with the same afternoonSky remap, baked to
+// 8-bit sRGB (source/realism/bake-sky-backdrop.mjs): about 1.3 MB instead of 25 MB.
+// The file stores linear values divided by BACKDROP_SCALE (only the sun clips), so
+// scene.backgroundIntensity must be BACKDROP_SCALE. Lighting uses the small 1k HDR.
+export const BACKDROP_SCALE=4;
+export async function loadSkyBackdrop(url){
+  const texture=await new T.TextureLoader().loadAsync(url);
+  await texture.image.decode?.().catch(()=>{});
+  texture.colorSpace=T.SRGBColorSpace;texture.mapping=T.EquirectangularReflectionMapping;
+  texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
+  return texture;
 }
