@@ -2,7 +2,7 @@ import {upgradeArchitecture} from './architecture.js';
 import {createMeadow,createGarden} from './planting.js';
 import {createContactMap,applyGroundLighting} from './surface-light.js';
 import {PreviewAO} from './preview-ao.js';
-import {afternoonSky} from './afternoon-sky.js';
+import {afternoonSky,splitTraceSun} from './afternoon-sky.js';
 import {createRealisticRenderer} from './realistic-renderer.js';
 import {makeMineralNormal,tuneRealHouse} from './realistic-geometry.js';
 import {validFacadeColour,facadeColourLabel,createFacadePainter,installFacadeControls} from './house-colour.js';
@@ -1071,13 +1071,21 @@ async function init() {
 
   camera=new THREE.PerspectiveCamera(42,1,.08,250);
   controls = { target: new THREE.Vector3(), update() { camera.lookAt(this.target); return false; } };
-  const sun=new THREE.DirectionalLight('#ffdfb2',2.55);sun.radius=.075;
+  const sun=new THREE.DirectionalLight('#ffdfb2',2.55);sun.radius=.075;sun.userData.angularRadius=.01;
   const horizontal=Math.cos(sunElevation);
   sun.position.set(horizontal*Math.cos(desiredAzimuth),Math.sin(sunElevation),horizontal*Math.sin(desiredAzimuth)).multiplyScalar(36).add(new THREE.Vector3(6,0,0));
   sun.castShadow=true;sun.shadow.autoUpdate=false;
   sun.shadow.mapSize.setScalar(Math.min(SCENE_QUALITY.shadow,renderer.capabilities.maxTextureSize));sun.shadow.camera.left=-17;sun.shadow.camera.right=17;sun.shadow.camera.top=17;sun.shadow.camera.bottom=-17;
   sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.bias=-.000025;sun.shadow.normalBias=.002;sun.shadow.radius=3;
   sun.target.position.set(6,0,0);yardScene.add(sun,sun.target);shadowLight=sun;
+  // The tracer samples the sun only through this light; its share of the HDR sun moves here.
+  const traceSun=splitTraceSun(outdoorHDR);
+  if(traceSun){
+    const rgb=sun.color.clone().multiplyScalar(sun.intensity).add(traceSun.irradiance.multiplyScalar(yardScene.environmentIntensity));
+    const intensity=Math.max(rgb.r,rgb.g,rgb.b);
+    yardScene.userData.traceEnvironment=traceSun.environment;
+    sun.userData.trace={color:rgb.multiplyScalar(1/intensity),intensity};
+  }
   yardScene.add(new THREE.HemisphereLight('#eff4ff','#7f755e',.35));
   mainMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});
   borderMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});

@@ -2,7 +2,7 @@ import * as T from 'three';
 import {WebGLPathTracer,DenoiseMaterial} from './vendor/realism/pathtracer.js';
 import {GenerateMeshBVHWorker} from './vendor/realism/GenerateMeshBVHWorker.js';
 import {FullScreenQuad} from './vendor/postprocessing/Pass.js';
-import {captureTraceSceneAsync} from './realistic-geometry.js';
+import {captureTraceSceneAsync,syncTraceMaterials} from './realistic-geometry.js';
 import {TracePreparationWorker} from './realistic-preparation.js';
 
 export const RENDER_PROFILES=Object.freeze({
@@ -12,12 +12,13 @@ export const RENDER_PROFILES=Object.freeze({
 });
 
 export function createRealisticRenderer({renderer,scene,camera,requestFrame,onStatus,onQualityChange,renderPreview=()=>renderer.render(scene,camera)}){
+ let tilesPerFrame=1,frameTime=16.7,lastFrame=0;
  let mode='realistic',tracer=null,worker=null,capture=null,dirty=true,materialsDirty=false,building=false,timer=null,materialTimer=null,failed=false,lastStatus='',epoch=0;
  const compact=matchMedia('(max-width:820px)').matches;
  if(compact)mode='preview';
  const capturePosition=new T.Vector3(Infinity,Infinity,Infinity);
  let preparation=null;
- const denoise=new DenoiseMaterial({sigma:1.6,kSigma:1,threshold:.07}),quad=new FullScreenQuad(denoise);
+ const denoise=new DenoiseMaterial({sigma:1.6,kSigma:1.5,threshold:.05}),quad=new FullScreenQuad(denoise);
  const say=text=>{if(text!==lastStatus){lastStatus=text;onStatus(text);}};
  const supports=renderer.capabilities.isWebGL2&&renderer.extensions.has('EXT_color_buffer_float');
  function fail(error){
@@ -35,7 +36,7 @@ export function createRealisticRenderer({renderer,scene,camera,requestFrame,onSt
   tracer.rasterizeSceneCallback=()=>renderPreview();
   tracer.renderToCanvasCallback=(target,r,originalQuad)=>{
    denoise.map=target.texture;denoise.opacity=originalQuad.material.opacity;denoise.blending=originalQuad.material.blending;denoise.transparent=true;
-   denoise.sigma=tracer.samples<32?1.8:1.1;denoise.threshold=tracer.samples<32?.10:.045;
+   const n=tracer.samples;denoise.sigma=n<32?2.2:n<96?1.6:1.2;denoise.threshold=n<32?.06:n<96?.04:.03;
    const clear=r.autoClear;r.autoClear=false;quad.render(r);r.autoClear=clear;
   };
   configure();
@@ -65,7 +66,7 @@ export function createRealisticRenderer({renderer,scene,camera,requestFrame,onSt
  function geometryChanged(){epoch++;dirty=true;schedule();}
  function uploadMaterials(){
   materialTimer=null;if(building||dirty||!tracer)return;
-  try{tracer.updateMaterials();materialsDirty=false;requestFrame();}catch(error){fail(error);}
+  try{syncTraceMaterials();tracer.updateMaterials();materialsDirty=false;requestFrame();}catch(error){fail(error);}
  }
  function materialsChanged(){materialsDirty=true;tracer?.reset();clearTimeout(materialTimer);materialTimer=setTimeout(uploadMaterials,100);requestFrame();}
  function cameraChanged(){if(capture&&camera.position.distanceTo(capturePosition)>2)geometryChanged();tracer?.updateCamera();configure();requestFrame();}
@@ -87,7 +88,12 @@ export function createRealisticRenderer({renderer,scene,camera,requestFrame,onSt
    if(mode==='preview'||failed||building||dirty||!tracer){renderPreview();if(dirty&&!timer&&!building&&mode!=='preview'&&!failed)schedule();return;}
    try{
     if(materialsDirty){renderPreview();if(!materialTimer)materialTimer=setTimeout(uploadMaterials,100);return;}
-    tracer.pausePathTracing=tracer.samples>=RENDER_PROFILES[mode].samples;
+    const target=RENDER_PROFILES[mode].samples;
+    tracer.pausePathTracing=tracer.samples>=target;
+    // One tile per display frame wastes fast GPUs; trace more tiles while frames stay smooth.
+    const now=performance.now(),dt=now-lastFrame;lastFrame=now;
+    if(dt>4&&dt<250){frameTime+=.2*(dt-frameTime);tilesPerFrame=frameTime<20?Math.min(12,tilesPerFrame+.5):frameTime>28?Math.max(1,tilesPerFrame*.6):tilesPerFrame;}
+    for(let i=1;i<Math.floor(tilesPerFrame)&&!tracer.isCompiling&&tracer.samples<target;i++)tracer._pathTracer.update();
     tracer.renderSample();
     if(tracer.isCompiling)say('Ruošiamas apšvietimas…');
     else if(tracer.samples<8)say('Tikslinamas vaizdas…');

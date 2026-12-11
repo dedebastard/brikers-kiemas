@@ -2588,6 +2588,8 @@ class LightsInfoUniformStruct {
 				floatArray[ baseIndex + ( index ++ ) ] = target.x;
 				floatArray[ baseIndex + ( index ++ ) ] = target.y;
 				floatArray[ baseIndex + ( index ++ ) ] = target.z;
+				// angular radius (radians) of the light's disc, for soft sun shadows
+				floatArray[ baseIndex + ( index ++ ) ] = l.userData?.angularRadius || 0;
 
 			}
 
@@ -4323,6 +4325,7 @@ const lights_struct = /* glsl */`
 			l.coneCos = 0.0;
 			l.penumbraCos = 0.0;
 			l.iesProfile = - 1;
+			if ( l.type == DIR_LIGHT_TYPE ) l.radius = s2.a;
 
 		}
 
@@ -4876,6 +4879,16 @@ const light_sampling_functions = /* glsl */`
 			LightRecord rec;
 			rec.dist = 1e10;
 			rec.direction = light.u;
+			if ( light.radius > 0.0 ) {
+
+				// sample a direction inside the sun's disc so shadow edges get a penumbra
+				vec3 t = normalize( cross( light.u, abs( light.u.y ) < 0.99 ? vec3( 0.0, 1.0, 0.0 ) : vec3( 1.0, 0.0, 0.0 ) ) );
+				vec3 b = cross( light.u, t );
+				float r = light.radius * sqrt( ruv.y );
+				float phi = 2.0 * PI * ruv.z;
+				rec.direction = normalize( light.u + t * ( r * cos( phi ) ) + b * ( r * sin( phi ) ) );
+
+			}
 			rec.pdf = 1.0;
 			rec.emission = light.color * light.intensity;
 			rec.type = light.type;
@@ -9335,6 +9348,9 @@ class DenoiseMaterial extends MaterialBase {
 
 					vec4 centrPx = texture2D( tex, uv );
 					centrPx.rgb *= centrPx.a;
+					// Compare colours after a Reinhard curve: in linear HDR a sunlit wall's noise
+					// exceeds any fixed threshold, so bright surfaces were never filtered.
+					vec4 centrTone = vec4( centrPx.rgb / ( 1.0 + centrPx.rgb ), centrPx.a );
 
 					float zBuff = 0.0;
 					vec4 aBuff = vec4( 0.0 );
@@ -9352,7 +9368,7 @@ class DenoiseMaterial extends MaterialBase {
 							vec4 walkPx = texture2D( tex, uv + d / size );
 							walkPx.rgb *= walkPx.a;
 
-							vec4 dC = walkPx - centrPx;
+							vec4 dC = vec4( walkPx.rgb / ( 1.0 + walkPx.rgb ), walkPx.a ) - centrTone;
 							float deltaFactor = exp( - dot( dC.rgba, dC.rgba ) * invThresholdSqx2 ) * invThresholdSqrt2PI * blurFactor;
 
 							zBuff += deltaFactor;

@@ -25,3 +25,32 @@ export function afternoonSky(texture,sourceElevation,targetElevation){
   }
   texture.needsUpdate=true;return texture;
 }
+
+// Path tracing: the photographed sun is a few extremely bright texels (~1e5)
+// that only random rays find, which shows as grain. Clamp them out of the
+// environment used for tracing and return their irradiance so it can be added
+// to the explicitly sampled sun light instead (same total light, less noise).
+export function splitTraceSun(texture,limit=30){
+  const {data,width,height}=texture.image;
+  const channels=data.length/(width*height);
+  if(channels!==4||texture.type!==T.HalfFloatType)return null;
+  const decode=new Float32Array(65536);
+  for(let i=0;i<65536;i++)decode[i]=T.DataUtils.fromHalfFloat(i);
+  const encode=T.DataUtils.toHalfFloat,out=data.slice(),removed=[0,0,0];
+  const rowAngle=Math.PI/height,colAngle=2*Math.PI/width;
+  for(let row=0;row<Math.floor(height*.5);row++){
+    const solid=Math.sin((row+.5)*rowAngle)*rowAngle*colAngle;
+    for(let x=0;x<width;x++){
+      const i=(row*width+x)*4,r=decode[data[i]],g=decode[data[i+1]],b=decode[data[i+2]];
+      const lum=.2126*r+.7152*g+.0722*b;
+      if(lum<=limit)continue;
+      const keep=limit/lum,rgb=[r,g,b];
+      for(let c=0;c<3;c++){removed[c]+=rgb[c]*(1-keep)*solid;out[i+c]=encode(rgb[c]*keep);}
+    }
+  }
+  const environment=new T.DataTexture(out,width,height,T.RGBAFormat,T.HalfFloatType);
+  environment.mapping=texture.mapping;environment.colorSpace=texture.colorSpace;
+  environment.minFilter=environment.magFilter=T.LinearFilter;environment.generateMipmaps=false;environment.flipY=texture.flipY;
+  environment.needsUpdate=true;
+  return {environment,irradiance:new T.Color(...removed)};
+}
