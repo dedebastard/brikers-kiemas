@@ -3,21 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f5f3ee">
+  <meta name="theme-color" content="#ffffff">
   <meta name="description" content="Išbandykite Victorian, Tile, Dekor 300+ ir Polo 300 grindinį prie namo. Dešimt Brikers paviršių, QUADRO bortai ir kiemo peržiūra iš arti.">
   <title>Trinkelių kiemo studija · Brikers</title>
-  <meta name="claude:search" content="Interaktyvi 3D kiemo trinkelių konfigūratorius: pasirinkite gaminį, spalvą, klojimo raštą ir bortus prie namo modelio. Yra realistinio vaizdo ir nuotraukos režimai. Paving stone yard configurator, 3D driveway planner.">
+  <meta name="claude:search" content="Interaktyvi 3D kiemo trinkelių konfigūratorius: pasirinkite gaminį, klojimo raštą, spalvą ir bortus prie namo modelio. Paving stone yard configurator, 3D driveway planner.">
+  <link rel="preload" href="./assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./product-picker.css">
   <link rel="stylesheet" href="./mobile.css">
-  <link rel="stylesheet" href="./house-colour.css">
   <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/","three/examples/jsm/":"./vendor/"}}</script>
 </head>
 <body>
   <header class="topbar">
     <a class="brand" href="./" aria-label="Brikers kiemo studija">BRIKERS<span></span></a>
-    <span class="brand-divider"></span><span class="studio-label">KIEMO STUDIJA</span>
-    <button class="save-button" id="save-config" aria-label="Išsaugoti pasirinkimą"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M5 15v5h14v-5"/></svg><span>Išsaugoti pasirinkimą</span></button>
+    <span class="brand-divider"></span><span class="studio-label">Kiemo studija</span>
+    <button class="save-button" id="save-config" type="button" aria-label="Išsaugoti pasirinkimą"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M12 11v6m-2.8-2.8L12 17l2.8-2.8"/></svg><span>Išsaugoti pasirinkimą</span></button>
   </header>
 
   <main class="studio">
@@ -26,68 +26,99 @@
         <h2 id="mobile-panel-title" tabindex="-1">Pasirinkimai</h2>
         <button class="mobile-panel-done" id="mobile-panel-done" type="button">Baigta</button>
       </div>
-      <div class="panel-intro"><p class="eyebrow">PRADĖKITE NUO PAVIRŠIAUS</p><h1>Jūsų kiemo<br>charakteris.</h1><p class="intro-copy">Atraskite spalvą, kuri dera prie namo.</p></div>
-      <section class="config-house" aria-labelledby="facade-title">
-        <h2 id="facade-title">Namo spalva</h2>
-        <p class="facade-help">Priderinkite fasadą prie pasirinktos kiemo dangos.</p>
-        <div id="facade-colours" class="facade-grid" role="group" aria-label="Namo fasado spalvos"></div>
-        <div class="facade-custom-row"><label for="facade-custom">Jūsų spalva</label><input id="facade-custom" type="color" value="#d7d3c9" disabled><span id="facade-selection">Pradinė</span></div>
-        <button id="facade-reset" class="facade-reset" type="button" disabled>Atkurti pradinę spalvą</button>
-      </section>
-      <div class="config-paving">
-      <section class="product-picker" id="product-picker" aria-labelledby="product-picker-title">
-        <h3 class="product-select-label" id="product-picker-title">Gaminys</h3>
-        <div class="product-categories" id="product-categories" role="group" aria-label="Trinkelių kategorijos"></div>
-        <section class="category-products" id="category-products" aria-labelledby="category-products-title" hidden>
-          <div class="category-products-heading"><h4 id="category-products-title"></h4><span id="category-products-count" aria-hidden="true"></span></div>
-          <div class="product-options" id="product-options" role="group" aria-labelledby="category-products-title"></div>
+
+      <section class="step step-product" id="step-product" aria-labelledby="product-step-title">
+        <div class="step-head">
+          <svg class="ico step-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19.5 7.8v8.4L12 20.5l-7.5-4.3V7.8z"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.1v8.4"/></svg>
+          <h2 id="product-step-title">Gaminys</h2>
+          <span class="step-value" id="product-category">Nestandartinės formos</span>
+        </div>
+        <button type="button" class="product-card" id="product-browse" aria-expanded="false" aria-controls="product-picker">
+          <svg class="product-mark" viewBox="0 0 72 66" aria-hidden="true"><defs><pattern id="hex-texture" patternUnits="objectBoundingBox" width="1" height="1"><image id="hex-image" href="./assets/plain-photo-grey-swatch.webp" x="0" y="0" width="72" height="66" preserveAspectRatio="xMidYMid slice"/></pattern></defs><path id="product-fill" fill-rule="evenodd" d="M18 4h36l17 29-17 29H18L1 33Z" fill="url(#hex-texture)"/><path id="product-outline" d="M18 4h36l17 29-17 29H18L1 33Z" fill="none" stroke="#1f2321" stroke-opacity=".14"/><path id="product-relief" d="" fill="#fff" fill-opacity=".18" stroke="#252525" stroke-opacity=".45" stroke-width=".6"/></svg>
+          <span class="product-copy"><strong id="product-name">Victorian 6 Modern</strong><small id="product-dimensions">230 × 200 × 60 mm</small></span>
+          <span class="product-change">Keisti<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span>
+        </button>
+        <section class="product-picker" id="product-picker" aria-labelledby="product-picker-title">
+          <div class="picker-head">
+            <button type="button" class="back-button" id="product-browse-close" aria-label="Grįžti į pasirinkimus"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg></button>
+            <h3 id="product-picker-title" tabindex="-1">Pasirinkite gaminį</h3>
+            <button type="button" class="picker-done" id="product-browse-done">Baigta</button>
+          </div>
+          <div class="product-categories" id="product-categories" role="group" aria-label="Trinkelių kategorijos"></div>
+          <section class="category-products" id="category-products" aria-labelledby="category-products-title" hidden>
+            <div class="category-products-heading"><h4 id="category-products-title"></h4><span id="category-products-count" aria-hidden="true"></span></div>
+            <div class="product-options" id="product-options" role="group" aria-labelledby="category-products-title"></div>
+          </section>
         </section>
       </section>
-      <section class="pattern-field" aria-labelledby="pattern-label">
-        <h3 class="product-select-label" id="pattern-label">Trinkelių raštas</h3>
+
+      <section class="step step-pattern pattern-field" id="step-pattern" aria-labelledby="pattern-label">
+        <div class="step-head">
+          <svg class="ico step-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 12h17M9.5 5v7m5 0v7"/></svg>
+          <h2 id="pattern-label">Klojimo raštas</h2>
+          <span class="step-value" id="pattern-value" aria-live="polite">Šešiakampių elementų tinklas</span>
+        </div>
         <div id="pattern-grid" class="pattern-grid" role="group" aria-labelledby="pattern-label">
           <button class="pattern-button" type="button" aria-pressed="true" disabled><span class="pattern-chip"><img src="./assets/laying-patterns/victorian-hexagons.webp" alt="" width="252" height="168"></span><span class="pattern-name">Šešiakampių elementų tinklas</span></button>
         </div>
-        <p id="pattern-note" class="small-help">Šiam gaminiui taikomas vienas raštas.</p>
+        <p id="pattern-note" class="small-help pattern-note">Šiam gaminiui taikomas vienas raštas.</p>
       </section>
-      </div>
-      <div class="config-kerbs">
-      <label class="product-select-label" for="kerb-select">BORTAI</label><select id="kerb-select" class="product-select"><option value="quadroLow">QUADRO žemas · 1000 × 149 × 220 mm</option><option value="quadro6">QUADRO 6 · 1000 × 59 × 200 mm</option><option value="quadro8">QUADRO 8 · 1000 × 80 × 200 mm</option><option value="kerbstone5">Kerbstone 5 · 1000 × 50 × 200 mm</option><option value="ia8">Kerbstone 8 · 1000 × 80 × 200 mm</option><option value="velo8">Velo 8 · 1000 × 80 × 200 mm</option><option value="quadroHigh">QUADRO aukštas · 1000 × 149 × 300 mm</option></select>
-      </div>
-      <div class="product-card"><svg class="product-mark" viewBox="0 0 72 66" aria-hidden="true"><defs><pattern id="hex-texture" patternUnits="objectBoundingBox" width="1" height="1"><image id="hex-image" href="./assets/plain-photo-grey-swatch.webp" x="0" y="0" width="72" height="66" preserveAspectRatio="xMidYMid slice"/></pattern></defs><path id="product-fill" fill-rule="evenodd" d="M18 4h36l17 29-17 29H18L1 33Z" fill="url(#hex-texture)"/><path id="product-outline" d="M18 4h36l17 29-17 29H18L1 33Z" fill="none" stroke="#444" stroke-opacity=".15"/><path id="product-relief" d="" fill="#fff" fill-opacity=".18" stroke="#252525" stroke-opacity=".45" stroke-width=".6"/></svg><div><h2 id="product-name">Victorian 6 Modern</h2><p id="product-dimensions">230 × 200 × 60 mm</p></div><span class="product-check" aria-label="Pasirinkta">✓</span></div>
 
-      <section class="option-section zone-section" aria-labelledby="zone-label"><div class="section-top"><h3 id="zone-label">Keičiama vieta</h3><span class="step-number">01</span></div><div class="segmented" id="zones"><button type="button" data-zone="main" class="active" aria-pressed="true">Pagrindinė danga</button><button type="button" data-zone="border" aria-pressed="false">Bortai</button></div><p class="small-help">Vietą galite pasirinkti ir paspaudę ant grindinio.</p></section>
-
-      <section class="option-section surface-section" aria-labelledby="color-label"><div class="section-top"><h3 id="color-label">Spalva ir paviršius</h3><span class="step-number">02</span></div><div class="colour-layout" id="colour-layout">
-          <h4 id="colour-layout-label">Spalvų išdėstymas</h4>
-          <div class="segmented colour-layout-buttons" role="group" aria-labelledby="colour-layout-label">
-            <button type="button" data-colour-layout="single" class="active" aria-pressed="true"><svg viewBox="0 0 30 18" aria-hidden="true"><rect x="2" y="2" width="26" height="14" rx="2" fill="currentColor" opacity=".56"/></svg>Viena spalva</button>
-            <button type="button" data-colour-layout="regular" aria-pressed="false"><svg viewBox="0 0 30 18" aria-hidden="true"><path d="M2 16l6.5-14L15 16zm13 0l6.5-14L28 16z" fill="currentColor"/><path d="M8.5 2h13L15 16zM2 16V2h6.5zm26 0V2h-6.5z" fill="currentColor" opacity=".3"/></svg>Tvarkingas raštas</button>
-            <button type="button" data-colour-layout="mixed" aria-pressed="false"><svg viewBox="0 0 30 18" aria-hidden="true"><path d="M2 16l6.5-14L15 16zM8.5 2h13L15 16z" fill="currentColor" opacity=".53"/><path d="M15 16l6.5-14L28 16zM2 16V2h6.5z" fill="currentColor"/><path d="M28 16V2h-6.5z" fill="currentColor" opacity=".22"/></svg>Laisvas mišinys</button>
+      <section class="step step-colour surface-section" id="step-colour" aria-labelledby="color-label">
+        <div class="step-head">
+          <svg class="ico step-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="9.5" r="5.5"/><circle cx="14.5" cy="14.5" r="5.5"/></svg>
+          <h2 id="color-label">Spalva</h2>
+          <span class="step-value" id="colour-value" aria-live="polite"><span id="chosen-color">Pilka</span><span id="chosen-finish">Lygus paviršius</span></span>
+        </div>
+        <div class="colour-layout" id="colour-layout">
+          <div class="segmented colour-layout-buttons" role="group" aria-label="Spalvų išdėstymas">
+            <button type="button" data-colour-layout="single" class="active" aria-pressed="true">Viena spalva</button>
+            <button type="button" data-colour-layout="regular" aria-pressed="false">Tvarkingas raštas</button>
+            <button type="button" data-colour-layout="mixed" aria-pressed="false">Laisvas mišinys</button>
           </div>
           <p class="small-help" id="colour-layout-help" aria-live="polite">Norėdami derinti spalvas, pasirinkite išdėstymą.</p>
-        </div><div id="color-grid" class="color-grid" role="group" aria-label="Spalvos ir paviršiai"></div><div class="chosen-line"><span class="chosen-dot"></span><strong id="chosen-color">Pilka</strong><span id="chosen-finish">Lygus paviršius</span></div></section>
+        </div>
+        <div id="color-grid" class="color-grid" role="group" aria-label="Dangos spalvos ir paviršiai"></div>
+      </section>
 
-      <p class="panel-note" id="panel-note">Kiemo kraštus užbaigia „QUADRO“ bortai.<br>Naudojamos pateiktos „Brikers“ tekstūros.</p>
+      <section class="step step-kerb config-kerbs" id="step-kerb" aria-labelledby="kerb-label">
+        <div class="step-head">
+          <svg class="ico step-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19.5h18"/><path d="M5 19.5v-7l2.5-2.5h11.5v9.5"/><path d="M5 12.5h14"/></svg>
+          <h2 id="kerb-label">Bortai</h2>
+          <span class="step-value" id="kerb-colour-value" aria-live="polite">Pilka</span>
+        </div>
+        <div class="select-wrap">
+          <select id="kerb-select" class="product-select" aria-labelledby="kerb-label"><option value="quadroLow">QUADRO žemas · 1000 × 149 × 220 mm</option><option value="quadro6">QUADRO 6 · 1000 × 59 × 200 mm</option><option value="quadro8">QUADRO 8 · 1000 × 80 × 200 mm</option><option value="kerbstone5">Kerbstone 5 · 1000 × 50 × 200 mm</option><option value="ia8">Kerbstone 8 · 1000 × 80 × 200 mm</option><option value="velo8">Velo 8 · 1000 × 80 × 200 mm</option><option value="quadroHigh">QUADRO aukštas · 1000 × 149 × 300 mm</option></select>
+          <svg class="ico select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>
+        </div>
+        <div id="kerb-color-grid" class="color-grid kerb-color-grid" role="group" aria-label="Bortų spalvos"></div>
+      </section>
+
+      <p class="panel-note" id="panel-note">Naudojamos pateiktos „Brikers“ tekstūros.</p>
     </aside>
 
     <section class="viewer-wrap" aria-label="Interaktyvi namo ir kiemo vizualizacija">
       <div id="viewer"><canvas id="scene" aria-label="3D kiemas su trimis fiksuotais rakursais. Spauskite grindinį, kad pasirinktumėte dangą arba bortus." tabindex="0"></canvas></div>
-      <div class="viewer-toolbar"><div class="view-title">NAMAS IR KIEMAS <span>3 rakursai</span></div><div class="viewer-actions"><button type="button" id="reset-view" class="icon-button" title="Atkurti vaizdą" aria-label="Atkurti vaizdą"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8a8 8 0 1 1-1 7M5 3v5h5"/></svg></button><button type="button" id="download-image" class="icon-button" title="Atsisiųsti vaizdą" aria-label="Atsisiųsti vaizdą"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg></button><button type="button" id="fullscreen" class="icon-button" title="Per visą ekraną" aria-label="Per visą ekraną"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div></div>
-
-      <div class="scene-label"><span class="live-dot"></span><span id="scene-label-text">Namas ir kiemas · Victorian grindinys</span></div>
-      <button type="button" class="scene-hotspot" id="paving-hotspot"><span class="hotspot-plus">+</span><span>Keisti dangą</span></button>
-
-      <div class="viewer-controls">
-        <div class="camera-views" aria-label="Kameros padėtys"><button type="button" data-camera="perspective" class="active" aria-pressed="true">Bendras vaizdas</button><button type="button" data-camera="overhead" aria-pressed="false">Iš viršaus</button><button type="button" data-camera="kerb" aria-pressed="false">Bortai iš arti</button></div>
-        <div class="selection-card" aria-label="Jūsų pasirinkimas">
-          <div class="selection-item"><span class="mini-texture" id="main-swatch" aria-hidden="true"></span><span class="selection-copy"><strong id="main-color-name">Pilka</strong><small id="current-pattern" aria-live="polite">Šešiakampių elementų tinklas</small></span></div>
-          <div class="selection-item"><span class="mini-texture" id="border-swatch" aria-hidden="true"></span><span class="selection-copy"><small>Bortai</small><strong id="border-color-name">QUADRO žemas · Pilka</strong></span></div>
+      <div class="viewer-toolbar">
+        <div class="interaction-hint" id="interaction-hint-wrap"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l12.5 6.2-5.6 1.5-2.4 5.6z"/></svg><span id="interaction-hint">Spauskite dangą arba bortus</span></div>
+        <div class="viewer-actions">
+          <button type="button" id="reset-view" class="icon-button" title="Atkurti vaizdą" aria-label="Atkurti vaizdą"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 9.5A7.5 7.5 0 1 1 4.5 13"/><path d="M4.5 4.5v5h5"/></svg></button>
+          <button type="button" id="download-image" class="icon-button" title="Atsisiųsti vaizdą" aria-label="Atsisiųsti vaizdą"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 15.5-4.5-4.5-8.5 8"/></svg></button>
+          <button type="button" id="fullscreen" class="icon-button" title="Per visą ekraną" aria-label="Per visą ekraną"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4H4v4.5M15.5 4H20v4.5M4 15.5V20h4.5M20 15.5V20h-4.5"/></svg></button>
         </div>
       </div>
 
-      <div class="interaction-hint" id="interaction-hint">Pasirinkite rakursą · spauskite dangą arba bortus</div>
-      <p class="paving-busy" id="paving-busy" role="status" hidden>Taikomas pasirinkimas…</p>
+      <button type="button" class="scene-hotspot" id="paving-hotspot"><span class="hotspot-plus" aria-hidden="true"><svg class="ico" viewBox="0 0 24 24"><path d="M12 6.5v11M6.5 12h11"/></svg></span><span>Keisti dangą</span></button>
+
+      <div class="viewer-controls">
+        <div class="selection-card" aria-label="Jūsų pasirinkimas">
+          <div class="selection-item"><span class="mini-texture" id="main-swatch" aria-hidden="true"></span><span class="selection-copy"><strong id="main-color-name">Pilka</strong><small id="current-pattern" aria-live="polite">Šešiakampių elementų tinklas</small></span></div>
+          <div class="selection-item"><span class="mini-texture" id="border-swatch" aria-hidden="true"></span><span class="selection-copy"><strong id="border-color-name">QUADRO žemas · Pilka</strong><small>Bortai</small></span></div>
+        </div>
+        <div class="camera-views" aria-label="Kameros padėtys"><button type="button" data-camera="perspective" class="active" aria-pressed="true">Bendras vaizdas</button><button type="button" data-camera="overhead" aria-pressed="false">Iš viršaus</button><button type="button" data-camera="kerb" aria-pressed="false">Bortai iš arti</button></div>
+      </div>
+
+      <p class="paving-busy" id="paving-busy" role="status" hidden><span class="busy-ring" aria-hidden="true"></span>Taikomas pasirinkimas…</p>
       <div class="loading" id="loading"><span class="loader-ring"></span><h2>Ruošiame jūsų kiemą</h2><p>Įkeliame namą ir tikrus paviršius.</p></div>
       <div class="viewer-error" id="viewer-error" hidden><h2>Nepavyko parodyti 3D vaizdo</h2><p id="error-text">Patikrinkite, ar naršyklėje įjungtas aparatinis spartinimas, ir perkraukite puslapį.</p><button type="button" onclick="location.reload()">Bandyti dar kartą</button></div>
     </section>
@@ -98,17 +129,16 @@
         <span id="mobile-selection-color">Pilka</span>
       </div>
       <nav class="mobile-choices" aria-label="Kiemo pasirinkimai">
-        <button type="button" data-mobile-pane="house" aria-controls="config-panel" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v10H3zM9 21v-7h6v7"/></svg><span>Namas</span></button>
         <button type="button" data-mobile-pane="paving" aria-controls="config-panel" aria-expanded="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 12h18M9 4v8m6 0v8"/></svg>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5 19.5 7.8v8.4L12 20.5l-7.5-4.3V7.8z"/><path d="m4.5 7.8 7.5 4.3 7.5-4.3M12 12.1v8.4"/></svg>
           <span>Gaminys</span>
         </button>
         <button type="button" data-mobile-pane="colors" aria-controls="config-panel" aria-expanded="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="9" r="5"/><circle cx="15" cy="15" r="5"/></svg>
-          <span>Spalvos</span>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9.5" cy="9.5" r="5.5"/><circle cx="14.5" cy="14.5" r="5.5"/></svg>
+          <span>Spalva</span>
         </button>
         <button type="button" data-mobile-pane="kerbs" aria-controls="config-panel" aria-expanded="false">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 13l15-7 3 3-15 7-3-3zM6 16v4l15-7V9M3 13v4l3 3"/></svg>
+          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19.5h18"/><path d="M5 19.5v-7l2.5-2.5h11.5v9.5"/><path d="M5 12.5h14"/></svg>
           <span>Bortai</span>
         </button>
       </nav>
