@@ -5,9 +5,8 @@ import {PreviewAO} from './preview-ao.js';
 import {afternoonSky} from './afternoon-sky.js';
 import {installSoftSunShadows,fitSunPenumbra,separateSunFromSky,dimInteriors,loadSkyBackdrop,BACKDROP_SCALE} from './realistic-light.js';
 import {makeMineralNormal,tuneRealHouse} from './realistic-geometry.js';
-import {validFacadeColour,facadeColourLabel,createFacadePainter,installFacadeControls} from './house-colour.js';
 import { installMobileControls } from './mobile-controls.js';
-import { installProductPicker } from './product-picker.js';
+import { installProductPicker, PRODUCT_CATEGORIES } from './product-picker.js';
 import {createGarageDaylight, enableGarageDaylight, loadGarageDaylight} from './garage-daylight.js';
 import {createGarageTufts} from './garage-grass.js';
 import {enableStandardTone} from './standard-tone.js';
@@ -40,7 +39,7 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const COLOUR_LAYOUT_NAMES={single:'Viena spalva',regular:'Tvarkingas raštas',mixed:'Laisvas mišinys'};
 const MAX_PAVING_COLOURS=4;
 const validColourLayout=value=>Object.hasOwn(COLOUR_LAYOUT_NAMES,value)?value:'single';
-const state = { house:'test', facadeColor:'original', product:'victorian', zone: 'main', main: 'grey', colourLayout:'single', extraColours:[], border: 'quadro-grey', kerb:'quadroLow', mode: 'yard', camera: 'perspective' };
+const state = { house:'test', product:'victorian', zone: 'main', main: 'grey', colourLayout:'single', extraColours:[], border: 'quadro-grey', kerb:'quadroLow', mode: 'yard', camera: 'perspective' };
 const STORAGE_KEY = 'brikers-victorian-studio-realistic-v1';
 const SUN_ANGULAR_RADIUS=.01; // radians, about twice the real sun: shadow edges soften with distance from what casts them
 const rememberedPatterns=Object.create(null);
@@ -179,11 +178,9 @@ try {
     if(Array.isArray(saved.extraColours))state.extraColours=saved.extraColours.filter(id=>colorIds.includes(id));
     if (QUADRO[saved.kerb]) state.kerb=saved.kerb;
     state.product=availableProduct(saved.product)??state.product;
-    state.facadeColor=validFacadeColour(saved.facadeColor);
   }
 } catch { /* Storage is optional. */ }
 const query = new URLSearchParams(location.search);
-if(query.has('facade'))state.facadeColor=validFacadeColour(query.get('facade'));
 for (const key of ['main','border']) if (colorIds.includes(query.get(key))) state[key] = query.get(key);
 state.product=availableProduct(query.get('product'))??state.product;
 // Legacy house parameters are ignored: every link opens the current house.
@@ -256,11 +253,11 @@ function kerbColorFor(kerb,color){
   return allowed.includes(color)?color:allowed.find(id=>id.endsWith(color.endsWith('-black')?'-black':'-grey'))||allowed[0];
 }
 function isPavingColorAllowed(id,product){if(id===VENERA_SURFACE.id)return product.venera===true;const standard=standardFinishKey(id);if(standard)return standardColorId(product,standard)===id;if(id.startsWith('quadro-')||id.startsWith('ia-'))return false;return product.colors?product.colors.includes(id):!id.startsWith('polygon-')&&!id.startsWith('soho-')&&!id.startsWith('osaka-')&&!id.startsWith('brikers-')&&!id.startsWith('daile-')&&!id.startsWith('dekor240-')&&!id.startsWith('komo-')&&!id.startsWith('tetris-')&&!id.startsWith('mitava-')&&!id.startsWith('tactile-')&&!id.startsWith('garden-')&&(id!=='barons-white-mix'||state.product==='barons240Comfort');}
-function isColorAllowed(id){return state.zone==='border'?kerbColors().includes(id):isPavingColorAllowed(id,PRODUCTS[state.product]);}
+function isColorAllowed(id,zone=state.zone){return zone==='border'?kerbColors().includes(id):isPavingColorAllowed(id,PRODUCTS[state.product]);}
 function usesAtlas(id,productId=state.product){return usesPhotoAtlas(id)||(productId==='barons240Comfort'&&id==='barons-white-mix');}
 
 
-let testHouse,paintFacade,realismNormal,meadow,contactMap;
+let testHouse,realismNormal,meadow,contactMap;
 let renderer, controls, camera, yardScene, catalogue, colorRecords;
 let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
@@ -275,7 +272,9 @@ const pendingTextureLoads=new Map();
 const grainControls = new WeakMap();
 const extraPavingMaterials=new Map();
 let colourmixGrainTexture, colourmixGrainPending;
-let surfaceRequest=0,loadingSurfaces=0,surfaceIntentTimer;
+// Paving and kerbs are changed from separate steps, so a later kerb click must not cancel a paving change still loading.
+const surfaceRequests={main:0,border:0};
+let loadingSurfaces=0,surfaceIntentTimer;
 let pavingColourQueue=Promise.resolve();
 const raycaster = new THREE.Raycaster();
 const pointer = new THREE.Vector2();
@@ -294,7 +293,7 @@ function toast(message) {
 }
 
 function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({house:state.house,facadeColor:state.facadeColor,product:state.product,kerb:state.kerb,main:state.main,border:state.border,colourLayout:state.colourLayout,extraColours:state.extraColours,patterns:rememberedPatterns})); } catch {}
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({house:state.house,product:state.product,kerb:state.kerb,main:state.main,border:state.border,colourLayout:state.colourLayout,extraColours:state.extraColours,patterns:rememberedPatterns})); } catch {}
 }
 
 function makeColorRecords(data) {
@@ -313,34 +312,65 @@ function selectedPavingIds(selection=state){return selection.colourLayout==='sin
 function pavingColourNames(){return selectedPavingIds().map(id=>colorRecords.find(c=>c.id===id).name).join(' · ');}
 function colorSwatch(id){if(id==='tactile-yellow')return './assets/'+YELLOW_PHOTO.swatchFile;if(id===VENERA_SURFACE.id)return './assets/'+VENERA_SURFACE.swatchFile;const key=colourmixKey(id==='silver-300'?'silver':id);if(key)return './assets/'+COLOURMIX_SURFACES[key].swatchFile;const standard=standardFinishKey(id);if(standard)return './assets/'+STANDARD_FINISHES[standard].swatchFile;if(isBlackPearl(id)||id==='urban-black-pearl')return './assets/'+BLACK_PEARL_SURFACE.swatchFile;const record=MITAVA_COLORS.find(c=>c.id===id&&c.swatchFile)||QUADRO8_COLORS.find(c=>c.id===id)||POLYGON_COLORS.find(c=>c.id===id)||SOHO_COLORS.find(c=>c.id===id)||OSAKA_COLORS.find(c=>c.id===id)||BRIKERS_COLORS.find(c=>c.id===id)||DAILE_COLORS.find(c=>c.id===id)||DEKOR240_COMFORT_COLORS.find(c=>c.id===id)||DEKOR240_COLORS.find(c=>c.id===id)||KOMO_COLORS.find(c=>c.id===id)||TETRIS_COLORS.find(c=>c.id===id)||TETRIS_T_COLORS.find(c=>c.id===id);return record?'./assets/'+(record.swatchFile||record.texture):'./assets/'+(MITAVA_COLORS.find(c=>c.id===id)?.swatch||id)+'-swatch.webp';}
 
-function buildPalette() {
-  const container = $('#color-grid');container.replaceChildren();
+function paletteFor(zone){
+  if(zone==='border')return colorRecords;
   const product=PRODUCTS[state.product];
-  const palette=state.zone==='border'?colorRecords:[
+  return [
     ...STANDARD_FINISH_KEYS.map(key=>colorRecords.find(c=>c.id===standardColorId(product,key))),
     ...colorRecords.filter(c=>!standardFinishKey(c.id))
   ];
-  for (const color of palette) {
-    if(!color||!isColorAllowed(color.id))continue;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'color-button';
-    button.dataset.color = color.id;
-    button.setAttribute('aria-label', color.name);
-    button.setAttribute('aria-pressed', 'false');
-    const chip = document.createElement('span');
-    chip.className = 'color-chip';
-    chip.style.backgroundImage = `url("${colorSwatch(color.id)}")`;
-    const label = document.createElement('span');
-    label.className = 'color-name';
-    label.textContent = color.name;
-    button.append(chip,label);
-    button.addEventListener('pointerenter', () => warmSurfaceOnIntent(color.id));
-    button.addEventListener('pointerleave', () => clearTimeout(surfaceIntentTimer));
-    button.addEventListener('focus', () => warmSurfaceOnIntent(color.id));
-    button.addEventListener('click', () => applyColor(color.id));
-    container.append(button);
+}
+
+// Paving and kerbs each have their own swatches, so both are visible at once.
+function buildPalette() {
+  for(const [zone,container] of [['main',$('#color-grid')],['border',$('#kerb-color-grid')]]){
+    const buttons=[];
+    for (const color of paletteFor(zone)) {
+      if(!color||!isColorAllowed(color.id,zone))continue;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'color-button';
+      button.dataset.color = color.id;
+      button.dataset.zone = zone;
+      button.title = color.name;
+      button.setAttribute('aria-label', color.name);
+      button.setAttribute('aria-pressed', 'false');
+      const chip = document.createElement('span');
+      chip.className = 'color-chip';
+      chip.style.backgroundImage = `url("${colorSwatch(color.id)}")`;
+      const label = document.createElement('span');
+      label.className = 'color-name';
+      label.textContent = color.name;
+      button.append(chip,label);
+      const preview=()=>previewStepValue(zone==='border'?'#kerb-colour-value':'#colour-value',color.name);
+      button.addEventListener('pointerenter', () => {warmSurfaceOnIntent(color.id);preview();});
+      button.addEventListener('pointerleave', () => {clearTimeout(surfaceIntentTimer);endPreview();});
+      button.addEventListener('focus', () => {warmSurfaceOnIntent(color.id);preview();});
+      button.addEventListener('blur', endPreview);
+      button.addEventListener('click', () => pickColour(zone,color.id));
+      buttons.push(button);
+    }
+    container.replaceChildren(...buttons);
   }
+}
+
+function pickColour(zone,id){
+  state.zone=zone;
+  return applyColor(id);
+}
+
+// Hovering a swatch or pattern shows its name where the current choice is written.
+let previewedValue=null;
+function previewStepValue(selector,text){
+  endPreview();
+  const target=$(selector);if(!target)return;
+  previewedValue={target,html:target.innerHTML};
+  target.textContent=text;target.classList.add('previewing');
+}
+function endPreview(){
+  if(!previewedValue)return;
+  const {target,html}=previewedValue;previewedValue=null;
+  target.innerHTML=html;target.classList.remove('previewing');
 }
 
 // Nominal catalogue lengths are for display only; geometry uses QUADRO directly.
@@ -368,8 +398,11 @@ function updatePatternPicker(){
       image.alt='';image.width=252;image.height=168;image.decoding='async';
       const label=document.createElement('span');
       label.className='pattern-name';label.textContent=PATTERN_NAMES[id];
+      button.title=PATTERN_NAMES[id];
       chip.append(image);button.append(chip,label);
       button.addEventListener('click',()=>selectPattern(id));
+      button.addEventListener('pointerenter',()=>previewStepValue('#pattern-value',PATTERN_NAMES[id]));
+      button.addEventListener('pointerleave',endPreview);
       return button;
     }));
     picker.dataset.product=state.product;
@@ -377,6 +410,7 @@ function updatePatternPicker(){
   for(const button of picker.children){button.disabled=!sceneReady||ids.length<2;button.setAttribute('aria-pressed',String(button.dataset.pattern===active));}
   $('#pattern-note').hidden=ids.length>1;
   $('#current-pattern').textContent=PATTERN_NAMES[active];
+  if(previewedValue?.target.id!=='pattern-value')$('#pattern-value').textContent=PATTERN_NAMES[active];
 }
 
 function selectPattern(id){
@@ -386,81 +420,82 @@ function selectPattern(id){
   updatePatternPicker();persist();
 }
 
+const EDGE_NOTES={modern:'„Modern“ – mikro nuožulna. ',comfort:'„Comfort“ – be nuožulnos. ',classic:'„Classic“ – ryški V formos nuožulna. '};
+function surfaceLabel(product,color){
+  return product.tactile ? 'Taktilinis paviršius' : color.surface === 'Mix' ? 'White / White Abrasive · 50/50' : color.surface === 'Colourmix' ? 'Colourmix paviršius' : color.surface === 'Signature' ? 'Signature paviršius' : color.surface === 'Abrasive' ? 'Abrasive paviršius' : 'Lygus paviršius';
+}
+
 function updateUI() {
+  endPreview();
   const kerb=kerbPresentation(state.kerb);
-  const product=state.zone==='border'?kerb:PRODUCTS[state.product];
+  const product=PRODUCTS[state.product];
   $('#kerb-select').value=state.kerb;
   productPicker?.setProduct(state.product);
   updatePatternPicker();
   $('#product-name').textContent=product.name;
-  $('#product-dimensions').textContent=(product.dimensionLabel?product.dimensionLabel:product.shape==='triangle'?'Kraštinė 200 mm · aukštis 80 mm':product.dimensionsMm.join(' × ')+' mm');
-  const edgeText={modern:'„Modern“ – mikro nuožulna. ',comfort:'„Comfort“ – be nuožulnos. ',classic:'„Classic“ – ryški V formos nuožulna. '}[product.edge]||'';
-  $('#panel-note').textContent=(state.zone==='border'?'Bortai: „'+product.name+'“. '+(state.kerb==='ia8'?'Šeši pateikti spalvų ir paviršių variantai. ':'Tik pilka arba juoda spalva. '):'Danga: „'+product.name+'“. ')+(product.domed?'Išgaubtas („bulkutės“) paviršius. ':'')+(product.permeable?'Betoninis gaminys su veja užpildytomis ertmėmis. ':product.tactile?'25 iškilūs taktiliniai taškai. ':'')+edgeText+(product.approximateEdge?'Krašto profilio vizualizacija orientacinė. ':'')+ 'Naudojamos pateiktos „Brikers“ tekstūros.';
+  $('#product-dimensions').textContent=$('#product-dimensions').title=(product.dimensionLabel?product.dimensionLabel:product.shape==='triangle'?'Kraštinė 200 mm · aukštis 80 mm':product.dimensionsMm.join(' × ')+' mm');
+  $('#product-category').textContent=PRODUCT_CATEGORIES.find(category=>category.products.includes(state.product))?.name??'';
+  $('#panel-note').textContent=(product.domed?'Išgaubtas („bulkutės“) paviršius. ':'')+(product.permeable?'Betoninis gaminys su veja užpildytomis ertmėmis. ':product.tactile?'25 iškilūs taktiliniai taškai. ':'')+(EDGE_NOTES[product.edge]||'')+(product.approximateEdge?'Krašto profilio vizualizacija orientacinė. ':'')+'Naudojamos pateiktos „Brikers“ tekstūros.';
   const iconHeight=66*product.depth/product.width,iconY=(66-iconHeight)/2;
   const outline=product.iconPath?product.iconPath:product.shape==='rect'?`M3 ${iconY}H69V${iconY+iconHeight}H3Z`:product.shape==='square'?'M7 5H65V61H7Z':'M18 4h36l17 29-17 29H18L1 33Z';
   $('#product-fill').setAttribute('d',outline);$('#product-outline').setAttribute('d',outline);
   $('#product-relief').setAttribute('d',product.tactile?TACTILE_PROFILE.centres.map(([x,z])=>{const cx=36+x*190,cy=33+z*190,r=2.35;return `M${cx-r},${cy}a${r},${r} 0 1 0 ${r*2},0a${r},${r} 0 1 0 ${-r*2},0`;}).join(' '):'');
-  const color = selectedRecord(),pavingColours=selectedPavingIds(),mixPanel=$('#colour-layout');
-  if(mixPanel){
-    mixPanel.hidden=state.zone!=='main';
-    $('#colour-layout-help').textContent=state.colourLayout==='single'?'Norėdami derinti spalvas, pasirinkite išdėstymą.':
-      pavingColours.length===1?'Pasirinkite dar bent vieną spalvą.':
-        'Pasirinkta '+pavingColours.length+' iš '+MAX_PAVING_COLOURS+' · Paspauskite pasirinktą spalvą, jei norite ją nuimti.';
-    for(const button of $$('[data-colour-layout]')){
-      const active=button.dataset.colourLayout===state.colourLayout;
-      button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));
-    }
+  const color = selectedRecord('main'),kerbColour=selectedRecord('border'),pavingColours=selectedPavingIds();
+  $('#colour-layout-help').textContent=state.colourLayout==='single'?'Norėdami derinti spalvas, pasirinkite išdėstymą.':
+    pavingColours.length===1?'Pasirinkite dar bent vieną spalvą.':
+      'Pasirinkta '+pavingColours.length+' iš '+MAX_PAVING_COLOURS+'. Paspaudę pasirinktą spalvą, ją nuimsite.';
+  for(const button of $$('[data-colour-layout]')){
+    const active=button.dataset.colourLayout===state.colourLayout;
+    button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active));
   }
   for (const button of $$('.color-button')) {
-    button.setAttribute('aria-pressed',String(state.zone==='main'?pavingColours.includes(button.dataset.color):button.dataset.color===color.id));
+    const zone=button.dataset.zone;
+    button.setAttribute('aria-pressed',String(zone==='main'?pavingColours.includes(button.dataset.color):button.dataset.color===state.border));
     const chip=button.dataset.color==='silver'?'silver-300':button.dataset.color;
     button.querySelector('.color-chip').style.backgroundImage=`url("${colorSwatch(chip)}")`;
-  }
-  for (const button of $$('[data-zone]')) {
-    const active = button.dataset.zone === state.zone;
-    button.classList.toggle('active',active); button.setAttribute('aria-pressed',String(active));
-  }
-  for (const button of $$('[data-mode]')) {
-    const active = button.dataset.mode === state.mode;
-    button.classList.toggle('active',active); button.setAttribute('aria-pressed',String(active));
   }
   for (const button of $$('[data-camera]')) {
     const active = state.mode === 'yard' && button.dataset.camera === state.camera;
     button.classList.toggle('active',active); button.setAttribute('aria-pressed',String(active));
     button.disabled = state.mode === 'product';
   }
-  $('#chosen-color').textContent = state.zone==='main'&&pavingColours.length>1?pavingColourNames():color.name;
-  $('#chosen-finish').textContent = state.zone==='main'&&pavingColours.length>1?COLOUR_LAYOUT_NAMES[state.colourLayout]:product.tactile ? 'Taktilinis paviršius' : color.surface === 'Mix' ? 'White / White Abrasive · 50/50' : color.surface === 'Colourmix' ? 'Colourmix paviršius' : color.surface === 'Signature' ? 'Signature paviršius' : color.surface === 'Abrasive' ? 'Abrasive paviršius' : 'Lygus paviršius';
-  mobileControls?.setSummary(product.name,state.zone==='main'&&pavingColours.length>1?pavingColours.length+' spalvos':color.name);
+  const mixed=pavingColours.length>1;
+  $('#chosen-color').textContent = mixed?pavingColourNames():color.name;
+  $('#chosen-finish').textContent = mixed?COLOUR_LAYOUT_NAMES[state.colourLayout]:surfaceLabel(product,color);
+  $('#colour-value').title=$('#chosen-color').textContent+' · '+$('#chosen-finish').textContent;
+  $('#kerb-colour-value').textContent=kerbColour.name;
+  mobileControls?.setSummary(product.name,mixed?pavingColours.length+' spalvos':color.name);
   $('#hex-image').setAttribute('href',colorSwatch(color.id==='silver'?'silver-300':color.id));
   for (const zone of ['main','border']) {
     const record = selectedRecord(zone);
     const chip=record.id==='silver'?'silver-300':record.id;
-    const swatch=$(`#${zone}-swatch`),ids=zone==='main'&&pavingColours.length>1?pavingColours:[chip];
+    const swatch=$(`#${zone}-swatch`),ids=zone==='main'&&mixed?pavingColours:[chip];
     swatch.style.backgroundImage=ids.map(id=>`url("${colorSwatch(id)}")`).join(',');
     swatch.style.backgroundSize=ids.length===1?'':`${100/ids.length}% 100%`;
     swatch.style.backgroundPosition=ids.length===1?'':ids.map((_,i)=>`${100*i/(ids.length-1)}% center`).join(',');
     swatch.style.backgroundRepeat=ids.length===1?'':'no-repeat';
     const summary=$(`#${zone}-color-name`);
-    summary.textContent = zone==='border'?kerb.name+' · '+record.name:pavingColours.length>1?pavingColours.length+' spalvos':record.name;
-    summary.title=zone==='main'&&pavingColours.length>1?pavingColourNames():summary.textContent;
+    summary.textContent = zone==='border'?kerb.name+' · '+record.name:mixed?pavingColours.length+' spalvos':record.name;
+    summary.title=zone==='main'&&mixed?pavingColourNames():summary.textContent;
   }
-  $('#scene-label-text').textContent = 'Namas ir kiemas · '+product.name;
-
   $('#interaction-hint').textContent = state.camera==='kerb'
     ? 'Pasirinkite borto modelį ir spalvą'
-    : 'Pasirinkite rakursą · spauskite dangą arba bortus';
+    : 'Spauskite dangą arba bortus';
   $('#paving-hotspot').hidden = state.mode === 'product';
 }
 
 function chooseZone(zone, announce=false) {
   if(state.zone!==zone){
-    surfaceRequest++;
     state.zone = zone;
-    buildPalette();
     updateUI();
   }
-  if (announce) toast(zone === 'main' ? 'Pasirinkta pagrindinė danga. Paspauskite spalvos pavyzdį.' : 'Pasirinkti bortai. Paspauskite spalvos pavyzdį.');
+  if (announce) {
+    // Show where this surface is changed: leave the catalogue and point at the step.
+    if(productPicker?.browsing)productPicker.closeBrowser(false);
+    const step=$(zone==='border'?'#step-kerb':'#step-colour');
+    step.classList.remove('flash');void step.offsetWidth;step.classList.add('flash');
+    if(!mobileControls?.compact)step.scrollIntoView({block:'nearest',behavior:'smooth'});
+  }
 }
 
 function applyColourmixGrain(material,id) {
@@ -592,21 +627,22 @@ async function showWhileLoading(task){
 
 function selectColourLayout(value){
   const layout=validColourLayout(value);
-  if(state.zone!=='main'||layout===state.colourLayout)return;
-  surfaceRequest++;
+  state.zone='main';
+  if(layout===state.colourLayout){updateUI();return;}
+  surfaceRequests.main++;
   state.colourLayout=layout;
   if(testHouse&&state.extraColours.length)createPaving(false);
   updateUI();persist();
 }
 
 async function togglePavingColour(id,request){
-  if(request!==surfaceRequest)return;
+  if(request!==surfaceRequests.main)return;
   const colours=selectedPavingIds(),index=colours.indexOf(id);
   if(index===0&&colours.length===1){toast('Palikite bent vieną spalvą.');return;}
   if(index===-1&&colours.length===MAX_PAVING_COLOURS){toast('Galima pasirinkti iki keturių spalvų.');return;}
   if(index===-1){
-    try{await ensureSurfaceTexture(id);}catch{if(request===surfaceRequest)toast('Nepavyko įkelti paviršiaus. Bandykite dar kartą.');return;}
-    if(request!==surfaceRequest)return;
+    try{await ensureSurfaceTexture(id);}catch{if(request===surfaceRequests.main)toast('Nepavyko įkelti paviršiaus. Bandykite dar kartą.');return;}
+    if(request!==surfaceRequests.main)return;
     colours.push(id);
   }else colours.splice(index,1);
   [state.main,...state.extraColours]=colours;
@@ -617,15 +653,15 @@ async function togglePavingColour(id,request){
 async function applyColor(id) {
   if (!colorIds.includes(id)||!isColorAllowed(id)) return;
   if(state.zone==='main'&&state.colourLayout!=='single'){
-    const request=surfaceRequest;
+    const request=surfaceRequests.main;
     const action=pavingColourQueue.then(()=>togglePavingColour(id,request));
     pavingColourQueue=action.catch(console.error);
     return action;
   }
-  const request=++surfaceRequest,zone=state.zone,product=state.product;
+  const zone=state.zone,request=++surfaceRequests[zone],product=state.product;
   if(id===state[zone])return;
-  try{await ensureSurfaceTexture(id);}catch{if(request===surfaceRequest)toast('Nepavyko įkelti paviršiaus. Bandykite dar kartą.');return;}
-  if(request!==surfaceRequest||state.zone!==zone||state.product!==product)return;
+  try{await ensureSurfaceTexture(id);}catch{if(request===surfaceRequests[zone])toast('Nepavyko įkelti paviršiaus. Bandykite dar kartą.');return;}
+  if(request!==surfaceRequests[zone]||zone==='main'&&state.product!==product)return;
   const changeBorderUV=zone==='border'&&(!!colourmixKey(id)!==!!colourmixKey(state.border));
   // The plain finish family shares the same geometry, projection and scale.
   // Swapping these textures does not need to build the paving again.
@@ -642,12 +678,12 @@ async function applyColor(id) {
 
 async function selectKerb(id){
   if(!Object.hasOwn(QUADRO,id))return;
-  const request=++surfaceRequest,color=kerbColorFor(id,state.border);
+  const request=++surfaceRequests.border,color=kerbColorFor(id,state.border);
   try{await ensureSurfaceTexture(color);}catch{
-    if(request===surfaceRequest){updateUI();toast('Nepavyko įkelti borto paviršiaus. Bandykite dar kartą.');}
+    if(request===surfaceRequests.border){updateUI();toast('Nepavyko įkelti borto paviršiaus. Bandykite dar kartą.');}
     return;
   }
-  if(request!==surfaceRequest)return;
+  if(request!==surfaceRequests.border)return;
   state.kerb=id;state.border=color;state.zone='border';
   setSurface(borderMaterial,color);setSurface(productMaterial,color);
   buildPalette();createBorder();updateUI();persist();requestRender();
@@ -656,7 +692,7 @@ async function selectKerb(id){
 async function selectProduct(id){
   if(!PRODUCTS[id])return;
   if(id===state.product){chooseZone('main');return;}
-  const request=++surfaceRequest,previous={product:state.product,main:state.main,border:state.border,zone:state.zone,extraColours:state.extraColours};
+  const request=++surfaceRequests.main,previous={product:state.product,main:state.main,border:state.border,zone:state.zone,extraColours:state.extraColours};
   state.product=id;state.zone='main';normalizeProductColors();
   const next={product:state.product,main:state.main,border:state.border,zone:state.zone,extraColours:state.extraColours};Object.assign(state,previous);
   const spec=pavingSpec({...state,...next});
@@ -666,14 +702,15 @@ async function selectProduct(id){
       pavingBuilder(spec),
       Promise.all([next.main,...next.extraColours].map(loadColorTexture))
     ]));
-  }catch{if(request===surfaceRequest){updateUI();toast('Nepavyko įkelti gaminio. Bandykite dar kartą.');}return;}
-  if(request!==surfaceRequest)return;
-  Object.assign(state,next);buildPalette();createPaving(false,data);updateUI();persist();
+  }catch{if(request===surfaceRequests.main){updateUI();toast('Nepavyko įkelti gaminio. Bandykite dar kartą.');}return;}
+  if(request!==surfaceRequests.main)return;
+  // The kerbs may have changed while the paving loaded; keep them.
+  Object.assign(state,next,{border:state.border});buildPalette();createPaving(false,data);updateUI();persist();
 }
 
 async function buildHouse() {
   const [house, grassTex] = await Promise.all([loadTestHouse(renderer,concreteGrain),createGroundTexture()]);
-  tuneRealHouse(house.root,realismNormal);upgradeArchitecture(house.root);contactMap=createContactMap(house);house.root.traverse(o=>{if(/^00_LAWN/.test(o.name))o.visible=false;});testHouse=house;paintFacade=createFacadePainter(house.root);paintFacade(state.facadeColor);yardScene.add(house.root);
+  tuneRealHouse(house.root,realismNormal);upgradeArchitecture(house.root);contactMap=createContactMap(house);house.root.traverse(o=>{if(/^00_LAWN/.test(o.name))o.visible=false;});testHouse=house;yardScene.add(house.root);
   // The lawn photo is half dry leaves; tinted, it reads as a kept lawn from the yard views.
   lawnGroundMaterial=new THREE.MeshStandardMaterial({color:'#c2edba',map:grassTex,normalMap:realismNormal,normalScale:new THREE.Vector2(.5,.5),roughness:.96});
   enableGarageDaylight(lawnGroundMaterial,garageLight,'lawn');
@@ -986,7 +1023,6 @@ function pointerHit(event) {
 function installInteraction() {
   $('#kerb-select').addEventListener('change',event=>selectKerb(event.target.value));
   $$('[data-colour-layout]').forEach(button=>button.addEventListener('click',()=>selectColourLayout(button.dataset.colourLayout)));
-  $$('[data-zone]').forEach(button=>button.addEventListener('click',()=>chooseZone(button.dataset.zone)));
   $$('[data-camera]').forEach(button=>button.addEventListener('click',()=>{
     const preset=button.dataset.camera;
     if(preset==='kerb'){
@@ -998,7 +1034,7 @@ function installInteraction() {
   $('#reset-view').addEventListener('click',()=>setCamera(state.mode==='product'?'product':'perspective'));
   $('#paving-hotspot').addEventListener('click',()=>{
     chooseZone('main',true);
-    $$('.color-button').find(button=>button.getAttribute('aria-pressed')==='true')?.focus({preventScroll:true});
+    $$('#color-grid .color-button').find(button=>button.getAttribute('aria-pressed')==='true')?.focus({preventScroll:true});
   });
   const activateSurface=zone=>{
     if(!mobileControls?.open(zone==='border'?'kerbs':'colors'))chooseZone(zone,true);
@@ -1032,9 +1068,9 @@ function installInteraction() {
     persist();
     const kerb=kerbPresentation(state.kerb);
     const pattern=currentPattern();
-    const params=new URLSearchParams({house:state.house,facade:state.facadeColor,product:state.product,main:state.main,border:state.border,kerb:state.kerb,pattern});
+    const params=new URLSearchParams({house:state.house,product:state.product,main:state.main,border:state.border,kerb:state.kerb,pattern});
     if(state.colourLayout!=='single'){params.set('colourLayout',state.colourLayout);params.set('extraColours',state.extraColours.join(','));}
-    const lines=['BRIKERS · JŪSŲ KIEMO PASIRINKIMAS','','Namas: Brikers namas','Fasado spalva: '+facadeColourLabel(state.facadeColor),`Gaminys: ${PRODUCTS[state.product].name}`,`Matmenys: ${PRODUCTS[state.product].dimensionsMm.join(' × ')} mm`,`Pagrindinė danga: ${pavingColourNames()}`,`Spalvų išdėstymas: ${COLOUR_LAYOUT_NAMES[state.colourLayout]}`,`Bortai: ${kerb.name} · ${kerb.dimensionsMm.join(' × ')} mm · ${selectedRecord('border').name}`,`Trinkelių raštas: ${PATTERN_NAMES[pattern]}`,'',`Pasirinkimo nuoroda: ${location.origin}${location.pathname}?${params}`];
+    const lines=['BRIKERS · JŪSŲ KIEMO PASIRINKIMAS','','Namas: Brikers namas',`Gaminys: ${PRODUCTS[state.product].name}`,`Matmenys: ${PRODUCTS[state.product].dimensionsMm.join(' × ')} mm`,`Pagrindinė danga: ${pavingColourNames()}`,`Spalvų išdėstymas: ${COLOUR_LAYOUT_NAMES[state.colourLayout]}`,`Bortai: ${kerb.name} · ${kerb.dimensionsMm.join(' × ')} mm · ${selectedRecord('border').name}`,`Trinkelių raštas: ${PATTERN_NAMES[pattern]}`,'',`Pasirinkimo nuoroda: ${location.origin}${location.pathname}?${params}`];
     const blob=new Blob(['\uFEFF'+lines.join('\n')],{type:'text/plain;charset=utf-8'});
     const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='brikers-'+state.product+'-pasirinkimas.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);toast('Pasirinkimas išsaugotas.');
   });
@@ -1053,7 +1089,7 @@ async function readJSON(path) {
 
 async function init() {
   mobileControls=installMobileControls(document,section=>{
-    if(section==='house')return;
+    if(productPicker?.browsing)productPicker.closeBrowser(false);
     const zone=section==='kerbs'?'border':'main';
     if(mainMaterial&&colorRecords&&state.zone!==zone)chooseZone(zone);
   });
@@ -1117,12 +1153,9 @@ async function init() {
   setSurface(mainMaterial,state.main);setSurface(borderMaterial,state.border);setSurface(productMaterial,state[state.zone]);
   await createPaving(true,await pavingReady);
   sceneReady=true;
-  installFacadeControls(document,{value:state.facadeColor,onChange:colour=>{
-    state.facadeColor=colour;paintFacade(colour);persist();updateUI();requestRender();
-  }});
   prepareConcreteDetail();
   const activePane=mobileControls.active;
-  if(activePane&&activePane!=='house')state.zone=activePane==='kerbs'?'border':'main';
+  if(activePane)state.zone=activePane==='kerbs'?'border':'main';
   buildPalette();installInteraction();resize();
   productPicker.enableSelection();
   $('#loading').classList.add('done');requestRender();warmCommonSurfaces();

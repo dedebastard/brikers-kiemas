@@ -1,4 +1,4 @@
-const TITLES={house:'Namo spalva',paving:'Gaminys ir klojimo raštas',colors:'Spalvos ir paviršiai',kerbs:'Bortai'};
+const TITLES={paving:'Gaminys ir klojimo raštas',colors:'Spalva ir paviršius',kerbs:'Bortai'};
 
 export function installMobileControls(doc,onChoose) {
   const panel=doc.getElementById('config-panel');

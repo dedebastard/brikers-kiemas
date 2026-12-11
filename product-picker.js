@@ -46,7 +46,10 @@ export function installProductPicker(doc,{selected,onSelect}){
  const title=doc.getElementById('category-products-title');
  const count=doc.getElementById('category-products-count');
  const list=doc.getElementById('product-options');
- let open=null,ready=false,cards=[];
+ // Optional browser mode: the card opens the catalogue in place of the other steps.
+ const browseButton=doc.getElementById('product-browse');
+ const closeButtons=['product-browse-close','product-browse-done'].map(id=>doc.getElementById(id)).filter(Boolean);
+ let open=null,ready=false,cards=[],browsing=false;
  function element(tag,cls,content){
   const el=doc.createElement(tag);
   if(cls)el.className=cls;
@@ -57,6 +60,13 @@ export function installProductPicker(doc,{selected,onSelect}){
   const img=element('img',cls);
   img.src=src;img.alt='';img.decoding='async';
   return img;
+ }
+ function categoryIcon(category){
+  // The line drawing is used as a mask, so the icon takes the button's text colour.
+  const icon=element('span','category-icon');
+  icon.setAttribute('aria-hidden','true');
+  icon.style?.setProperty('--icon',`url("${iconPath(category.icon)}")`);
+  return icon;
  }
  function lineDrawing(product,category){
   if(!product.iconPath&&category.id==='mosaic')return image(iconPath(category.icon),'model-drawing');
@@ -84,7 +94,7 @@ export function installProductPicker(doc,{selected,onSelect}){
    cards=category.products.map(id=>{
     const product=PRODUCTS[id],button=element('button','model-option'),thumb=element('span','model-thumb');
     const label=element('span','model-option-copy'),name=shortNames[id]??product.name,details=productDimensions(product);
-    const check=element('span','model-option-check','✓');
+    const check=element('span','model-option-check');
     button.type='button';button.dataset.product=id;button.title=name+' · '+details;
     if(PHOTO_REFERENCE[id])button.title+=' · Iliustracinė nuotrauka: '+PHOTO_REFERENCE[id];
     check.setAttribute('aria-hidden','true');thumb.setAttribute('aria-hidden','true');
@@ -103,7 +113,7 @@ export function installProductPicker(doc,{selected,onSelect}){
   list.replaceChildren(...cards.map(([,button])=>button));
   list.scrollTop=0;reflect();
   // Reveal the first row below the category buttons in the short mobile panel.
-  if(panel?.dataset.activePane==='paving'&&cards.length){
+  if(panel?.dataset.activePane==='paving'&&cards.length&&panel.getBoundingClientRect){
    const firstRowBottom=cards[0][1].getBoundingClientRect().bottom;
    const visibleBottom=panel.getBoundingClientRect().top+panel.clientHeight;
    const obscured=firstRowBottom-visibleBottom+8;
@@ -114,20 +124,44 @@ export function installProductPicker(doc,{selected,onSelect}){
   const button=element('button','category-option');
   button.type='button';button.dataset.category=category.id;
   button.setAttribute('aria-controls','category-products');
-  button.append(image(iconPath(category.icon),'category-icon'),element('span','',category.name));
-  button.addEventListener('click',()=>show(open===category?null:category));
+  button.append(categoryIcon(category),element('span','category-name',category.name));
+  // While browsing, one category always stays open.
+  button.addEventListener('click',()=>show(open===category&&!browsing?null:category));
   return [category,button];
  });
  categories.replaceChildren(...buttons.map(([,button])=>button));
+ function openBrowser(fromKeyboard=false){
+  if(!browseButton||browsing)return;
+  browsing=true;panel.dataset.browsing='true';browseButton.setAttribute('aria-expanded','true');
+  const current=buttons.find(([category])=>category.products.includes(selected))??buttons[0];
+  show(current[0]);
+  if(panel.dataset.activePane)panel.scrollTop=0;
+  const card=cards.find(([id])=>id===selected)?.[1];
+  // Keyboard users land on the current product; a click only moves focus into the drawer.
+  if(fromKeyboard)(card??current[1]).focus({preventScroll:true});
+  else (doc.getElementById('product-picker-title')??current[1]).focus({preventScroll:true});
+  card?.scrollIntoView?.({block:'nearest'});
+ }
+ function closeBrowser(returnFocus=true){
+  if(!browsing)return;
+  browsing=false;delete panel.dataset.browsing;browseButton.setAttribute('aria-expanded','false');
+  show(null);
+  if(returnFocus)browseButton.focus({preventScroll:true});
+ }
+ browseButton?.addEventListener('click',event=>browsing?closeBrowser():openBrowser(event.detail===0));
+ closeButtons.forEach(button=>button.addEventListener('click',()=>closeBrowser()));
  picker.addEventListener('keydown',event=>{
   if(event.key!=='Escape'||!open)return;
   event.preventDefault();event.stopPropagation();
+  if(browsing){closeBrowser();return;}
   const trigger=buttons.find(([category])=>category===open)[1];
   show(null);trigger.focus();
  });
  reflect();
  return {
   setProduct(id){selected=id;reflect();},
-  enableSelection(){ready=true;reflect();}
+  enableSelection(){ready=true;reflect();},
+  get browsing(){return browsing;},
+  openBrowser,closeBrowser
  };
 }

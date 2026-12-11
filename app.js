@@ -1,4 +1,3 @@
-import {validFacadeColour,facadeColourLabel,createFacadePainter,installFacadeControls} from './house-colour.js';
 import { installMobileControls } from './mobile-controls.js';
 import { installProductPicker } from './product-picker.js';
 import {createGarageDaylight, enableGarageDaylight, loadGarageDaylight} from './garage-daylight.js';
@@ -31,7 +30,7 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const COLOUR_LAYOUT_NAMES={single:'Viena spalva',regular:'Tvarkingas raštas',mixed:'Laisvas mišinys'};
 const MAX_PAVING_COLOURS=4;
 const validColourLayout=value=>Object.hasOwn(COLOUR_LAYOUT_NAMES,value)?value:'single';
-const state = { house:'test', facadeColor:'original', product:'victorian', zone: 'main', main: 'grey', colourLayout:'single', extraColours:[], border: 'quadro-grey', kerb:'quadroLow', mode: 'yard', camera: 'perspective' };
+const state = { house:'test', product:'victorian', zone: 'main', main: 'grey', colourLayout:'single', extraColours:[], border: 'quadro-grey', kerb:'quadroLow', mode: 'yard', camera: 'perspective' };
 const STORAGE_KEY = 'brikers-victorian-studio-v1';
 const rememberedPatterns=Object.create(null);
 const COLOURMIX_IDS = {silver:'silver','komo-silver':'silver','dekor240-comfort-silver':'silver',moon:'moon','komo-moon':'moon','dekor240-comfort-moon':'moon','soho-moon':'moon','quadro-silver':'silver','quadro-moon':'moon',
@@ -169,11 +168,9 @@ try {
     if(Array.isArray(saved.extraColours))state.extraColours=saved.extraColours.filter(id=>colorIds.includes(id));
     if (QUADRO[saved.kerb]) state.kerb=saved.kerb;
     state.product=availableProduct(saved.product)??state.product;
-    state.facadeColor=validFacadeColour(saved.facadeColor);
   }
 } catch { /* Storage is optional. */ }
 const query = new URLSearchParams(location.search);
-if(query.has('facade'))state.facadeColor=validFacadeColour(query.get('facade'));
 for (const key of ['main','border']) if (colorIds.includes(query.get(key))) state[key] = query.get(key);
 state.product=availableProduct(query.get('product'))??state.product;
 // Legacy house parameters are ignored: every link opens the current house.
@@ -250,7 +247,7 @@ function isColorAllowed(id){return state.zone==='border'?kerbColors().includes(i
 function usesAtlas(id,productId=state.product){return usesPhotoAtlas(id)||(productId==='barons240Comfort'&&id==='barons-white-mix');}
 
 
-let testHouse,paintFacade;
+let testHouse;
 let renderer, controls, camera, yardScene, catalogue, colorRecords;
 let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
@@ -282,7 +279,7 @@ function toast(message) {
 }
 
 function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({house:state.house,facadeColor:state.facadeColor,product:state.product,kerb:state.kerb,main:state.main,border:state.border,colourLayout:state.colourLayout,extraColours:state.extraColours,patterns:rememberedPatterns})); } catch {}
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({house:state.house,product:state.product,kerb:state.kerb,main:state.main,border:state.border,colourLayout:state.colourLayout,extraColours:state.extraColours,patterns:rememberedPatterns})); } catch {}
 }
 
 function makeColorRecords(data) {
@@ -376,7 +373,7 @@ function selectPattern(id){
 
 function updateUI() {
   const photoLink=$('#own-yard-link');
-  if(photoLink)photoLink.href='./mano-kiemas.html?'+new URLSearchParams({product:state.product,main:state.main,pattern:currentPattern(),facade:state.facadeColor});
+  if(photoLink)photoLink.href='./mano-kiemas.html?'+new URLSearchParams({product:state.product,main:state.main,pattern:currentPattern()});
   const kerb=kerbPresentation(state.kerb);
   const product=state.zone==='border'?kerb:PRODUCTS[state.product];
   $('#kerb-select').value=state.kerb;
@@ -660,7 +657,7 @@ async function selectProduct(id){
 
 async function buildHouse() {
   const [house, grassTex] = await Promise.all([loadTestHouse(renderer,concreteGrain),createGroundTexture()]);
-  testHouse=house;paintFacade=createFacadePainter(house.root);paintFacade(state.facadeColor);yardScene.add(house.root);
+  testHouse=house;yardScene.add(house.root);
   lawnGroundMaterial=new THREE.MeshStandardMaterial({color:'#899b71',map:grassTex,bumpMap:grassTex,bumpScale:.00065,roughness:1});
   enableGarageDaylight(lawnGroundMaterial,garageLight,'lawn');
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,160),lawnGroundMaterial);
@@ -675,7 +672,7 @@ async function buildHouse() {
   garageTufts=createGarageTufts(house.surface,garageLight);
   yardScene.add(garageTufts);
   loadGarageDaylight(garageLight,house,renderer.capabilities.getMaxAnisotropy()).then(()=>{
-    paintFacade(state.facadeColor);updateGarageView();if(paving)requestRender();
+    updateGarageView();if(paving)requestRender();
   }).catch(error=>console.warn('Nepavyko įkelti garažo apšvietimo.',error));
   landscape=new THREE.Group();yardScene.add(landscape);
 }
@@ -984,9 +981,9 @@ function installInteraction() {
     persist();
     const kerb=kerbPresentation(state.kerb);
     const pattern=currentPattern();
-    const params=new URLSearchParams({house:state.house,facade:state.facadeColor,product:state.product,main:state.main,border:state.border,kerb:state.kerb,pattern});
+    const params=new URLSearchParams({house:state.house,product:state.product,main:state.main,border:state.border,kerb:state.kerb,pattern});
     if(state.colourLayout!=='single'){params.set('colourLayout',state.colourLayout);params.set('extraColours',state.extraColours.join(','));}
-    const lines=['BRIKERS · JŪSŲ KIEMO PASIRINKIMAS','','Namas: Brikers namas','Fasado spalva: '+facadeColourLabel(state.facadeColor),`Gaminys: ${PRODUCTS[state.product].name}`,`Matmenys: ${PRODUCTS[state.product].dimensionsMm.join(' × ')} mm`,`Pagrindinė danga: ${pavingColourNames()}`,`Spalvų išdėstymas: ${COLOUR_LAYOUT_NAMES[state.colourLayout]}`,`Bortai: ${kerb.name} · ${kerb.dimensionsMm.join(' × ')} mm · ${selectedRecord('border').name}`,`Trinkelių raštas: ${PATTERN_NAMES[pattern]}`,'',`Pasirinkimo nuoroda: ${location.origin}${location.pathname}?${params}`];
+    const lines=['BRIKERS · JŪSŲ KIEMO PASIRINKIMAS','','Namas: Brikers namas',`Gaminys: ${PRODUCTS[state.product].name}`,`Matmenys: ${PRODUCTS[state.product].dimensionsMm.join(' × ')} mm`,`Pagrindinė danga: ${pavingColourNames()}`,`Spalvų išdėstymas: ${COLOUR_LAYOUT_NAMES[state.colourLayout]}`,`Bortai: ${kerb.name} · ${kerb.dimensionsMm.join(' × ')} mm · ${selectedRecord('border').name}`,`Trinkelių raštas: ${PATTERN_NAMES[pattern]}`,'',`Pasirinkimo nuoroda: ${location.origin}${location.pathname}?${params}`];
     const blob=new Blob(['\uFEFF'+lines.join('\n')],{type:'text/plain;charset=utf-8'});
     const link=document.createElement('a');link.href=URL.createObjectURL(blob);link.download='brikers-'+state.product+'-pasirinkimas.txt';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);toast('Pasirinkimas išsaugotas.');
   });
@@ -1057,9 +1054,6 @@ async function init() {
   setSurface(mainMaterial,state.main);setSurface(borderMaterial,state.border);setSurface(productMaterial,state[state.zone]);
   await createPaving();
   sceneReady=true;
-  installFacadeControls(document,{value:state.facadeColor,onChange:colour=>{
-    state.facadeColor=colour;paintFacade(colour);persist();updateUI();requestRender();
-  }});
   prepareConcreteDetail();
   const activePane=mobileControls.active;
   if(activePane&&activePane!=='house')state.zone=activePane==='kerbs'?'border':'main';
