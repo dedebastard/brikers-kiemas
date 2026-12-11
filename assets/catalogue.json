@@ -1,0 +1,213 @@
+{
+  "product": "Victorian 6 Modern",
+  "dimensionsMm": [
+    230,
+    200,
+    60
+  ],
+  "colors": [
+    {
+      "id": "grey",
+      "name": "Grey",
+      "surface": "Modern",
+      "texture": "grey.webp",
+      "physicalSizeM": [
+        0.15,
+        0.09993604755899838
+      ],
+      "sourceImageSize": [
+        2048,
+        1365
+      ],
+      "sourceFileName": "Grey.jpg"
+    },
+    {
+      "id": "black",
+      "name": "Juoda",
+      "surface": "Colour",
+      "texture": "shared-plain-black.webp",
+      "swatchFile": "shared-plain-black-swatch.webp",
+      "physicalSizeM": [
+        1.7313048685075054,
+        1.0387825753401305
+      ],
+      "physicalScaleEstimated": false,
+      "sourceImageSize": [
+        1801,
+        1559
+      ],
+      "sourceFileName": "Brikers_Victorian_Modern_Black_-Hexagona.jpg"
+    },
+    {
+      "id": "white",
+      "name": "Balta",
+      "surface": "Colour",
+      "texture": "shared-plain-white.webp",
+      "swatchFile": "shared-plain-white-swatch.webp",
+      "physicalSizeM": [
+        0.8782255737218359,
+        0.8782260322052805
+      ],
+      "physicalScaleEstimated": false,
+      "sourceImageSize": [
+        1984,
+        2000
+      ],
+      "sourceFileName": "Brikers_DEKOR_600_modern_White___Straight_Joint.jpg"
+    },
+    {
+      "id": "red",
+      "name": "Red",
+      "surface": "Modern",
+      "texture": "red.webp",
+      "physicalSizeM": [
+        0.125,
+        0.08327228327228327
+      ],
+      "sourceImageSize": [
+        2048,
+        1365
+      ],
+      "sourceFileName": "Red.jpg"
+    },
+    {
+      "id": "brown",
+      "name": "Brown",
+      "surface": "Modern",
+      "texture": "brown.webp",
+      "physicalSizeM": [
+        0.15,
+        0.0999368992130277
+      ],
+      "sourceImageSize": [
+        2048,
+        1365
+      ],
+      "sourceFileName": "Brown.jpg"
+    },
+    {
+      "id": "silver",
+      "name": "Silver",
+      "surface": "Colourmix",
+      "texture": "dekor600-silver-photo-atlas.webp",
+      "sourceImageSize": [
+        1795,
+        1800
+      ],
+      "swatchFile": "dekor600-silver-photo-swatch.webp",
+      "atlas": true,
+      "sourceFileName": "model/Brikers_Dekor_600_Colormix_SILVER_Moon_-_Herringbone.jpg",
+      "lazy": true
+    },
+    {
+      "id": "moon",
+      "name": "Moon",
+      "surface": "Colourmix",
+      "texture": "dekor600-moon-photo-atlas.webp",
+      "sourceImageSize": [
+        1795,
+        1800
+      ],
+      "swatchFile": "dekor600-moon-photo-swatch.webp",
+      "sourceFileName": "model/Brikers_Dekor_600_Colormix_SILVER_Moon_-_Herringbone.jpg",
+      "atlas": true,
+      "lazy": true
+    },
+    {
+      "id": "grey-abrasive",
+      "name": "Grey abrasive",
+      "surface": "Abrasive",
+      "texture": "grey-abrasive.webp",
+      "physicalSizeM": [
+        0.1,
+        0.06661782661782661
+      ],
+      "sourceImageSize": [
+        2048,
+        1365
+      ],
+      "sourceFileName": "Abrasive grey.jpg"
+    },
+    {
+      "id": "white-abrasive",
+      "name": "White abrasive",
+      "surface": "Abrasive",
+      "texture": "white-abrasive.webp",
+      "physicalSizeM": [
+        0.16,
+        0.10657262951520914
+      ],
+      "sourceImageSize": [
+        2047,
+        1365
+      ],
+      "sourceFileName": "Abrasive white.jpg"
+    },
+    {
+      "id": "signature-white-marble",
+      "name": "Signature white marble",
+      "surface": "Signature",
+      "texture": "signature-white-marble.webp",
+      "physicalSizeM": [
+        0.3,
+        0.199951171875
+      ],
+      "physicalScaleEstimated": true,
+      "sourceImageSize": [
+        2048,
+        1365
+      ],
+      "sourceFileName": "Signature white marble.jpg"
+    },
+    {
+      "id": "black-abrasive",
+      "name": "Black abrasive",
+      "surface": "Abrasive",
+      "texture": "black-abrasive.webp",
+      "physicalSizeM": [
+        0.15,
+        0.0999755859375
+      ],
+      "physicalScaleEstimated": true,
+      "sourceImageSize": [
+        2048,
+        1365
+      ],
+      "sourceFileName": "Abrasive black.jpg"
+    },
+    {
+      "id": "signature-black-pearl",
+      "name": "Signature Black pearl",
+      "surface": "Signature",
+      "texture": "shared-signature-black-pearl.webp",
+      "physicalSizeM": [
+        2.0166666202833343,
+        1.016399720405377
+      ],
+      "physicalScaleEstimated": false,
+      "sourceImageSize": [
+        1800,
+        923
+      ],
+      "sourceFileName": "Brikers_Urban_modern_Signature_Black_pearl_-_1-4_Stretcher_.jpg",
+      "swatchFile": "shared-signature-black-pearl-swatch.webp"
+    },
+    {
+      "id": "signature-quartz",
+      "name": "Quartz",
+      "surface": "Signature",
+      "texture": "signature-quartz.webp",
+      "physicalSizeM": [
+        0.3,
+        0.4
+      ],
+      "physicalScaleEstimated": true,
+      "sourceImageSize": [
+        1536,
+        2048
+      ],
+      "sourceFileName": "quartz-signature-closeup.jpg",
+      "swatchFile": "signature-quartz-swatch.webp"
+    }
+  ]
+}

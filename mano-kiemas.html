@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="lt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#f6f4ef"><title>Mano kiemas · Brikers</title><meta name="description" content="Išbandykite Brikers trinkeles savo kiemo nuotraukoje. Pažymėkite plotą, pasirinkite gaminį ir palyginkite grindinio variantus."><link rel="stylesheet" href="./photo-yard.css"></head>
+<body>
+<header><div class="head-inner"><a class="brand" href="./" aria-label="Brikers kiemo studija">BRIKERS<i></i></a><span class="studio">KIEMO STUDIJA</span><a id="back" class="back" href="./">Grįžti į 3D kiemą</a></div></header>
+<main>
+<div class="intro"><div><p class="eyebrow">TRINKELĖS NUOTRAUKOJE</p><h1>Mano kiemas<span>.</span></h1></div><p>Nufotografuokite kiemą ir pažiūrėkite, kaip jame atrodytų jūsų pasirinktas grindinys.</p></div>
+<div class="work">
+<section class="preview" aria-label="Kiemo nuotrauka">
+<div class="preview-head"><strong id="view-title">Kiemo nuotrauka</strong><div class="compare" id="compare" role="group" aria-label="Vaizdo palyginimas" hidden><button id="original" type="button" aria-pressed="false">Prieš</button><button id="result" type="button" aria-pressed="true">Po</button></div></div>
+<div id="empty" class="empty">
+<svg class="illustration" viewBox="0 0 320 163" fill="none" aria-hidden="true"><defs><pattern id="courses" width="23" height="12" patternUnits="userSpaceOnUse" patternTransform="matrix(1 .09 -.57 .65 0 0)"><path d="M0 0h23M0 6h23M0 0v6m12 0v6" stroke="#91a591" stroke-width=".9"/></pattern></defs><path d="M16 131 293 133M35 118l67-41 125 13 57 35" stroke="#a9b8a5"/><path d="m57 79 59-35 90 12 45 29-70-10-66-20-58 32z" fill="#dde5d8" stroke="#748573" stroke-linejoin="round"/><path d="M64 83v34l51-17V57m0 0 64 18v31l62 12V84m-109 19V79l35 8v24m20-28 39 6v17l-39-7z" stroke="#788876" stroke-width="1.4"/><path d="m118 100 65 8 63 37-189-14z" fill="#d9e2d1"/><path d="m118 100 65 8 63 37-189-14z" fill="url(#courses)" stroke="#477153" stroke-width="1.5" stroke-dasharray="4 3"/><g fill="#fff" stroke="#3b6749" stroke-width="2"><circle cx="118" cy="100" r="4"/><circle cx="183" cy="108" r="4"/><circle cx="246" cy="145" r="4"/><circle cx="57" cy="131" r="4"/></g></svg>
+<h2>Kaip trinkelės atrodytų jūsų kieme?</h2><p>Rinkitės nuotrauką, kurioje aiškiai matomas takas, terasa ar įvažiavimas.</p>
+<div class="actions"><button id="pick" class="primary">Įkelti nuotrauką</button><button id="shoot" class="secondary">Fotografuoti</button></div>
+<button id="example" class="link">Išbandyti su grindinio pavyzdžiu</button></div>
+<div id="stage" class="stage" hidden><div id="frame" class="frame"><canvas id="photo" aria-label="Kiemo grindinio peržiūra"></canvas><svg id="guides" aria-hidden="true" preserveAspectRatio="none" viewBox="0 0 1000 1000"></svg><div id="handles"></div></div></div>
+<div id="stage-foot" class="stage-foot" hidden><p id="instruction"></p><div class="edit-actions"><button id="undo" class="minor">Atšaukti tašką</button><button id="preset" class="minor">Naudoti pradinį plotą</button><button id="finish-mask" class="primary" hidden>Užbaigti kontūrą</button><button id="cancel-mask" class="minor" hidden>Atšaukti žymėjimą</button><button id="edit" class="minor" hidden>Taisyti kampus</button><button id="mask" class="minor" hidden>Tikslinti kontūrą</button><button id="clear-mask" class="minor" hidden>Naudoti visą plotą</button><button id="replace" class="link">Keisti nuotrauką</button></div></div>
+<p id="status" class="status" role="status" aria-live="polite"></p>
+</section>
+<aside aria-label="Grindinio pasirinkimai"><div class="aside-title"><p class="eyebrow">GRINDINIO PASIRINKIMAI</p><h2>Išbandykite derinį</h2></div>
+<label for="model">Gaminys</label><select id="model"></select><p class="hint" id="dimensions"></p>
+<label for="finish">Spalva ir paviršius</label><div class="color-select"><span id="swatch" aria-hidden="true"></span><select id="finish"></select></div>
+<label for="pattern">Klojimo raštas</label><select id="pattern"></select>
+<details id="fit"><summary>Pritaikyti mastelį ir kryptį</summary><p class="hint">Įrašykite apytikslį keturiais kampais pažymėto stačiakampio dydį.</p><div class="measure"><label>Plotis, m<input id="width" type="number" min="0.5" max="16" step="0.1" value="3"></label><label>Ilgis, m<input id="depth" type="number" min="0.5" max="16" step="0.1" value="4"></label></div><label for="rotate">Klojimo kryptis <output id="degrees">0°</output></label><input id="rotate" type="range" min="-90" max="90" step="1" value="0"></details>
+<button id="download" class="primary download" disabled>Atsisiųsti rezultatą</button>
+</aside></div><footer><span>Nuotrauka lieka jūsų įrenginyje.</span><span>Spalvos ir mastelis nuotraukoje yra orientaciniai.</span></footer>
+<input id="file" type="file" accept="image/*" hidden><input id="camera" type="file" accept="image/*" capture="environment" hidden>
+</main><script type="module" src="./photo-yard.js"></script></body></html>
