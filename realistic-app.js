@@ -1060,9 +1060,10 @@ async function init() {
 
 
   const sourceSun=new THREE.Vector3(...lighting.sunDirection);
-  const sourceAzimuth=Math.atan2(sourceSun.z,sourceSun.x),desiredAzimuth=Math.atan2(-.46,-.89);
+  const sourceAzimuth=Math.atan2(sourceSun.z,sourceSun.x),desiredAzimuth=Math.atan2(14,-12);
   const environmentYaw=sourceAzimuth-desiredAzimuth;
-  const sunElevation=THREE.MathUtils.degToRad(22);
+  // Light the front yard (all four views) like the main studio; a sun behind the house left the traced drive in shade.
+  const sunElevation=THREE.MathUtils.degToRad(30);
   afternoonSky(outdoorHDR,Math.asin(sourceSun.y),sunElevation);
   yardScene.environment=outdoorHDR;yardScene.environmentIntensity=.60;
   yardScene.background=outdoorHDR;yardScene.backgroundBlurriness=0;
