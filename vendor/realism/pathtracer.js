@@ -280,10 +280,13 @@ function mergeGeometries( geometries, options = {}, targetGeometry = new BufferG
 
 				if ( key === 'color' && targetAttribute.itemSize !== attr.itemSize ) {
 
-					// make sure the color attribute is aligned with itemSize 3 to 4
-					for ( let index = offset, l = attr.count; index < l; index ++ ) {
+					// Copy RGB(A) vertex colours into the merged attribute when the item sizes differ.
+					// (The upstream loop wrote target data back into the source, leaving traced colours black.)
+					for ( let i = 0, l = attr.count; i < l; i ++ ) {
 
-						attr.setXYZW( index, targetAttribute.getX( index ), targetAttribute.getY( index ), targetAttribute.getZ( index ), 1.0 );
+						const io = offset + i;
+						targetAttribute.setXYZ( io, attr.getX( i ), attr.getY( i ), attr.getZ( i ) );
+						if ( targetAttribute.itemSize >= 4 ) targetAttribute.setW( io, attr.itemSize >= 4 ? attr.getW( i ) : 1.0 );
 
 					}
 
