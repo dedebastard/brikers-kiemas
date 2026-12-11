@@ -30,13 +30,8 @@
       </div>
       <section class="render-settings" aria-labelledby="render-title">
         <p class="render-version">Bandomasis realistinis vaizdas</p>
-        <h2 id="render-title">Vaizdo kokybė</h2>
-        <div class="render-quality" role="group" aria-label="Vaizdo kokybė">
-          <button type="button" data-render-quality="preview" aria-pressed="false">Greita</button>
-          <button type="button" data-render-quality="realistic" aria-pressed="true">Realistinė</button>
-          <button type="button" data-render-quality="photo" aria-pressed="false">Maksimali</button>
-        </div>
-        <p>Pasirinkimas matomas iš karto. Apšvietimas palaipsniui patikslinamas.</p>
+        <h2 id="render-title">Saulės ir dangaus šviesa</h2>
+        <p>Vaizdas paruošiamas iš karto: šešėliai, dangaus šviesa ir užtamsėjimai skaičiuojami realiu laiku.</p>
         <a data-classic-link href="./">Palyginti su ankstesne versija</a>
       </section>
       <div class="panel-intro"><p class="eyebrow">PRADĖKITE NUO PAVIRŠIAUS</p><h1>Jūsų kiemo<br>charakteris.</h1><p class="intro-copy">Atraskite spalvą, kuri dera prie namo.</p></div>
@@ -86,7 +81,6 @@
 
     <section class="viewer-wrap" aria-label="Interaktyvi namo ir kiemo vizualizacija">
       <div id="viewer"><canvas id="scene" aria-label="3D kiemas su keturiais fiksuotais rakursais. Spauskite grindinį, kad pasirinktumėte dangą arba bortus." tabindex="0"></canvas></div>
-      <p class="realism-status" id="realism-status" role="status" aria-live="polite">Ruošiamas realistinis vaizdas…</p>
       <div class="viewer-toolbar"><div class="view-title">NAMAS IR KIEMAS <span>4 rakursai</span></div><div class="viewer-actions"><button type="button" id="reset-view" class="icon-button" title="Atkurti vaizdą" aria-label="Atkurti vaizdą"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8a8 8 0 1 1-1 7M5 3v5h5"/></svg></button><button type="button" id="download-image" class="icon-button" title="Atsisiųsti vaizdą" aria-label="Atsisiųsti vaizdą"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/></svg></button><button type="button" id="fullscreen" class="icon-button" title="Per visą ekraną" aria-label="Per visą ekraną"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg></button></div></div>
 
       <div class="scene-label"><span class="live-dot"></span><span id="scene-label-text">Namas ir kiemas · Victorian grindinys</span></div>
