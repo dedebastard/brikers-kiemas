@@ -3,6 +3,7 @@ import {clipPavingToSurface} from './house-surface.js';
 import {makePavingData} from './paving.js';
 import {makeProfilePavingData} from './tavr-paving.js';
 import {PRODUCTS} from './products.js';
+import {stoneLevel} from './stone-lod.js';
 export function makeTestHousePaving(house,exclusions,productId,options={}){
  const {surface}=house,product=PRODUCTS[productId],bounds=surface.bounds;
  const cutBase=productId==='osaka600Modern' ? .06-product.height : null;
@@ -16,7 +17,12 @@ export function makeTestHousePaving(house,exclusions,productId,options={}){
   if(!p.instances?.length)return;
   const kept=outputs.map(()=>[]),cut=[],b=p.template.bounds;
   for(const tile of p.instances){const box=[b[0]+tile.x,b[1]+tile.x,b[2]+tile.z,b[3]+tile.z],kind=surface.classify(box);if(kind===2)kept[tile.finish?.index??0].push(tile);else if(kind===1)cut.push(tile);}
-  kept.forEach((instances,i)=>{if(instances.length)outputs[i].instanceGroups.push({instances,template:p.template});});
+  kept.forEach((instances,i)=>{
+   // Distant whole stones share lighter meshes (stone-lod.js).
+   const levels=new Map();
+   for(const tile of instances){const template=stoneLevel(p.template,tile.x,tile.z,options.lodViews);if(!levels.has(template))levels.set(template,[]);levels.get(template).push(tile);}
+   for(const [template,list] of levels)outputs[i].instanceGroups.push({instances:list,template});
+  });
   if(cut.length){
    // Keep the projection chosen by the pattern builder. Otherwise narrow
    // edge pieces can fall back to the template's legacy atlas coordinates.
