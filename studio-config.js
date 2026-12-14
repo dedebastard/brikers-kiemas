@@ -12,6 +12,11 @@ window.BRIKERS_STUDIO_CONFIG = Object.assign({
   hostOrigins: [],
   // Numatyti kiekiai, kai pasirinkimas dedamas į krepšelį.
   cartDefaults: { pavingM2: 10, kerbM: 10 },
-  // El. paštas užklausai iš krepšelio. Tuščias = mygtukas „Siųsti užklausą“ nerodomas.
-  quoteEmail: ''
+  // Užklausa iš krepšelio. quoteEndpoint: adresas, kuriuo forma išsiunčiama (WordPress įskiepis
+  // „Brikers kiemo studijos užklausos“, žr. INTEGRACIJA.md).
+  // Jei jo nėra, bet nurodytas quoteEmail, mygtukas atidaro lankytojo pašto programą. Abu tušti = mygtuko nėra.
+  quoteEndpoint: 'https://brikers.lt/wp-json/brikers/v1/kiemo-uzklausa',
+  quoteEmail: 'infolt@brikers.lt',
+  // Privatumo politikos nuoroda prie sutikimo užklausos formoje (neprivaloma).
+  privacyUrl: 'https://brikers.lt/privatumo-politika/'
 }, window.BRIKERS_STUDIO_CONFIG || {});

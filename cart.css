@@ -62,6 +62,41 @@
 .cart-buttons .cart-clear:hover{background:none;color:var(--accent,#bf4837)}
 .cart-buttons [hidden]{display:none}
 .cart-note{display:block;margin-top:10px;font-size:11px;color:var(--muted,#6c716c)}
+.cart-back{display:none;place-items:center;width:34px;height:34px;margin-left:-8px;border-radius:50%;color:var(--ink-soft,#3b403d)}
+.cart-back:hover{background:var(--hover,#f6f6f3)}
+.cart-drawer[data-view="quote"] .cart-back{display:grid}
+.cart-drawer[data-view="quote"] .cart-count{display:none}
+.cart-quote,.cart-sent{display:none}
+.cart-drawer[data-view="quote"] .cart-items,.cart-drawer[data-view="quote"] .cart-foot,.cart-drawer[data-view="quote"] .cart-empty,
+.cart-drawer[data-view="sent"] .cart-items,.cart-drawer[data-view="sent"] .cart-foot,.cart-drawer[data-view="sent"] .cart-empty{display:none}
+.cart-drawer[data-view="quote"] .cart-quote{display:flex}
+.cart-drawer[data-view="sent"] .cart-sent{display:flex}
+.cart-quote-open{display:flex;align-items:center;justify-content:center;width:100%;height:44px;margin:0 0 10px;border-radius:999px;background:var(--accent,#bf4837);color:#fff;font-size:13.5px;font-weight:650}
+.cart-quote-open:hover{background:#a63d2e}
+.cart-quote-open[hidden]{display:none}
+.cart-quote{flex:1;flex-direction:column;gap:12px;padding:16px 22px calc(20px + env(safe-area-inset-bottom,0px));overflow:auto}
+.cart-quote-intro{margin:0 0 2px;font-size:12.5px;line-height:1.45;color:var(--muted,#6c716c)}
+.cart-quote-summary{color:var(--ink,#1d211f);font-weight:550}
+.cart-field{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:var(--ink-soft,#3b403d)}
+.cart-field input,.cart-field textarea{width:100%;border:0;border-radius:12px;background:var(--sunken,#f1f1ed);padding:11px 14px;font:inherit;font-size:14px;font-weight:450;color:var(--ink,#1d211f);outline:none;box-shadow:inset 0 0 0 1px transparent;transition:box-shadow .15s,background .15s}
+.cart-field textarea{resize:vertical;min-height:72px;line-height:1.4}
+.cart-field input:focus,.cart-field textarea:focus{background:var(--surface,#fff);box-shadow:inset 0 0 0 1.5px var(--focus,#c6634a)}
+.cart-field input::placeholder,.cart-field textarea::placeholder{color:var(--subtle,#9a9f99)}
+.cart-hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.cart-check{display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.45;color:var(--ink-soft,#3b403d)}
+.cart-check input{width:18px;height:18px;margin:1px 0 0;flex:none;accent-color:var(--ink,#1d211f)}
+.cart-privacy{margin-left:6px;color:inherit}
+.cart-quote-error{margin:0;padding:9px 12px;border-radius:10px;background:#bf48371a;color:#8f3427;font-size:12px}
+.cart-quote-error[hidden]{display:none}
+.cart-submit{height:46px;margin-top:4px;border-radius:999px;background:var(--accent,#bf4837);color:#fff;font-size:14px;font-weight:650}
+.cart-submit:hover{background:#a63d2e}
+.cart-submit:disabled{cursor:wait;opacity:.7}
+.cart-sent{flex:1;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:32px;text-align:center;color:var(--muted,#6c716c)}
+.cart-sent p{margin:8px 0 0;font-size:16px;font-weight:650;color:var(--ink,#1d211f)}
+.cart-sent small{max-width:260px;font-size:12.5px;line-height:1.45}
+.cart-sent-mark{display:grid;place-items:center;width:60px;height:60px;border-radius:50%;background:#2f7d4f1f;color:#2f7d4f}
+.cart-sent-mark .ico{width:28px;height:28px;stroke-width:2}
+.cart-sent-close{margin-top:16px;height:40px;padding:0 20px;border-radius:999px;box-shadow:inset 0 0 0 1px var(--line-strong,#d6d8d1);font-size:13px;font-weight:600;color:var(--ink,#1d211f)}
 
 .consent-bar{position:fixed;left:16px;bottom:16px;z-index:90;max-width:min(420px,calc(100vw - 32px));padding:14px 16px;border-radius:16px;background:var(--glass,#ffffffd9);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:var(--shadow,0 6px 22px #1d211f17);font-size:12px;line-height:1.45}
 .consent-bar p{margin:0 0 10px;color:var(--ink-soft,#3b403d)}
@@ -77,6 +112,7 @@
   .cart-open{width:40px;height:40px}
   .cart-sheet{width:100vw}
   .cart-qty input{font-size:16px}
+  .cart-field input,.cart-field textarea{font-size:16px}
   .consent-bar{left:8px;right:8px;bottom:calc(var(--mobile-dock-height,64px) + 8px);max-width:none}
 }
 @media (prefers-reduced-motion:reduce){.cart-sheet,.cart-scrim{transition:none}.cart-open.bump .cart-badge,.cart-item.highlight{animation:none}}
