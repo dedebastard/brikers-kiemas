@@ -3,7 +3,7 @@
 // perduoda pati (žr. INTEGRACIJA.md).
 window.BRIKERS_STUDIO_CONFIG = Object.assign({
   // Google Analytics 4 matavimo ID, pvz. 'G-ABC123XYZ9'. Tuščias = į GA niekas nesiunčiama.
-  ga4MeasurementId: '',
+  ga4MeasurementId: 'G-ZDGR13VJSD',
   // Prieš siunčiant duomenis į GA, lankytojo paklausiama sutikimo (ES slapukų taisyklės).
   // Įdėtoje studijoje sutikimą valdo svetainė, todėl ši juosta ten nerodoma.
   requireConsent: true,
