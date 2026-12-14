@@ -6,7 +6,7 @@ Studijos 3D kodas šioms funkcijoms nekeičiamas: `realistic-app.js` tik perduod
 
 | Failas | Paskirtis |
 | --- | --- |
-| `studio-config.js` | Nustatymai: GA4 ID, sutikimas, leidžiamos svetainės, numatyti kiekiai, užklausos el. paštas |
+| `studio-config.js` | Nustatymai: GA4 ID, sutikimas, leidžiamos svetainės, numatyti kiekiai, užklausos adresas ir el. paštas |
 | `analytics.js` | Įvykiai ir laikas, praleistas prie kiekvieno pasirinkimo |
 | `cart.js`, `cart.css` | Krepšelis, sutikimo juosta |
 | `embed-bridge.js` | Ryšys su svetaine, kai studija įdėta (`postMessage`) |
@@ -28,6 +28,7 @@ Kiekvienas įvykis turi bendrus parametrus: `product_id`, `product_name`, `produ
 | `view_item` | Pasikeitė rodoma trinkelė ar bortas | `items` (GA4 prekė) |
 | `add_to_cart`, `remove_from_cart`, `view_cart` | Krepšelio veiksmai | `items` su `quantity` (m² arba m) |
 | `configurator_cart_export` | Krepšelis atsisiųstas, nukopijuotas arba išsiųstas el. paštu | `method`, `item_count` |
+| `configurator_quote_form`, `generate_lead` | Atidaryta užklausos forma; užklausa išsiųsta | `item_count`, `paving_m2`, `kerb_m`, `lead_source` |
 | `configurator_save`, `configurator_image`, `configurator_camera` | Išsaugotas pasirinkimas, atsisiųstas vaizdas, pakeistas rakursas | `camera` |
 
 Laikas skaičiuojamas tik tada, kai studijos langas matomas ir lankytojas aktyvus: po minutės be pelės,
@@ -71,8 +72,28 @@ Kur žiūrėti:
 (modelis, spalva; kiekis m, 1 vnt. = 1 m). Numatyti kiekiai – `cartDefaults` faile `studio-config.js`.
 Tas pats pasirinkimas antrą kartą nepridedamas, atidaromas krepšelis.
 
-Kol svetainės krepšelio nėra, krepšelis saugomas naršyklėje (`localStorage`, raktas `brikers-cart-v1`),
-jį galima atsisiųsti tekstu, nukopijuoti arba (jei nurodytas `quoteEmail`) išsiųsti el. laišku.
+Krepšelis saugomas naršyklėje (`localStorage`, raktas `brikers-cart-v1`), jį galima atsisiųsti tekstu
+arba nukopijuoti.
+
+### Užklausa
+
+brikers.lt neturi el. parduotuvės, todėl krepšelis baigiasi užklausa. Mygtukas „Siųsti užklausą“ atidaro
+formą: vardas, el. paštas ir (arba) telefonas, objekto vieta, komentaras, sutikimas su nuoroda į
+privatumo politiką (`privacyUrl`). Forma siunčiama į `quoteEndpoint` (`studio-config.js`):
+
+* WordPress įskiepis **„Brikers kiemo studijos užklausos“** (`brikers-kiemo-uzklausos.php`, projekto
+  aplanke `source/wordpress/`) registruoja `POST /wp-json/brikers/v1/kiemo-uzklausa` ir išsiunčia
+  laišką per `wp_mail` (brikers.lt – per Post SMTP). Gavėjas `infolt@brikers.lt`; pakeisti galima
+  nekeičiant failo: `wp option update brikers_kiemas_to kitas@brikers.lt`.
+* Apsauga: priimamos tik užklausos iš `brikers.lt`, `www.brikers.lt` ir `dedebastard.github.io`
+  (filtras `brikers_kiemas_origins`), paslėptas laukas robotams, ne daugiau kaip 5 užklausos per valandą
+  iš vieno IP, laukų ilgio ribos. Lankytojui patvirtinimo laiškas nesiunčiamas (kad forma negalėtų
+  siųsti laiškų svetimais adresais); atsakymui naudojamas `Reply-To`.
+* Studija JSON siunčia kaip `text/plain`, todėl naršyklė nedaro CORS išankstinės užklausos; WordPress
+  pats grąžina `Access-Control-Allow-Origin`.
+* Pavykus – GA įvykis `generate_lead` (`item_count`, `paving_m2`, `kerb_m`), krepšelis išvalomas.
+  Nepavykus – klaida su pasiūlymu rašyti `quoteEmail`. Jei `quoteEndpoint` tuščias, bet `quoteEmail`
+  nurodytas, mygtukas atidaro lankytojo pašto programą su sąrašu.
 
 Duomenų formatas (`BrikersStudio.cart.payload()`, taip pat `cart:add` ir `cart:change` pranešimuose):
 

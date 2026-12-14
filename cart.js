@@ -10,6 +10,7 @@ const ICONS = {
   bag: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5.5 8h13l-1 12.5h-11z"/><path d="M9 10.5V7a3 3 0 0 1 6 0v3.5"/></svg>',
   check: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 12.5 4.2 4.2 8.8-9.2"/></svg>',
   close: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11m0-11-11 11"/></svg>',
+  back: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 6-6 6 6 6"/></svg>',
   trash: '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 4.5h4M7 7l.8 12.5h8.4L17 7M10.2 10.5v6m3.6-6v6"/></svg>'
 };
 
@@ -131,17 +132,36 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
     <div class="cart-scrim" data-cart-close></div>
     <section class="cart-sheet" role="dialog" aria-modal="true" aria-labelledby="cart-title">
       <header class="cart-head">
+        <button type="button" class="cart-back" data-cart-view="list" aria-label="Grįžti į krepšelį">${ICONS.back}</button>
         <h2 id="cart-title">Krepšelis</h2><span class="cart-count"></span>
         <button type="button" class="cart-close" data-cart-close aria-label="Uždaryti krepšelį">${ICONS.close}</button>
       </header>
       <ol class="cart-items"></ol>
       <div class="cart-empty"><span class="cart-empty-mark">${ICONS.bag}</span><p>Krepšelis tuščias.</p><small>Pasirinkite trinkelę, spalvą ir raštą, tada spauskite „Į krepšelį“.</small></div>
+      <form class="cart-quote" novalidate>
+        <p class="cart-quote-intro">Atsiųsime pasiūlymą pagal krepšelį: <span class="cart-quote-summary"></span></p>
+        <label class="cart-field"><span>Vardas *</span><input name="name" autocomplete="name" maxlength="100" required></label>
+        <label class="cart-field"><span>El. paštas</span><input name="email" type="email" autocomplete="email" maxlength="150"></label>
+        <label class="cart-field"><span>Telefonas</span><input name="phone" type="tel" autocomplete="tel" maxlength="40"></label>
+        <label class="cart-field"><span>Objekto vieta</span><input name="place" autocomplete="address-level2" maxlength="100" placeholder="Miestas ar rajonas"></label>
+        <label class="cart-field"><span>Komentaras</span><textarea name="comment" rows="3" maxlength="2000" placeholder="Pvz. kada planuojate darbus, ar reikia klojimo"></textarea></label>
+        <label class="cart-hp" aria-hidden="true">Svetainė<input name="website" tabindex="-1" autocomplete="off"></label>
+        <label class="cart-check"><input type="checkbox" name="agree" required><span>Sutinku, kad Brikers susisiektų su manimi dėl šios užklausos.<a class="cart-privacy" target="_blank" rel="noopener" hidden>Privatumo politika</a></span></label>
+        <p class="cart-quote-error" role="alert" hidden></p>
+        <button type="submit" class="cart-submit">Siųsti užklausą</button>
+      </form>
+      <div class="cart-sent" role="status">
+        <span class="cart-sent-mark">${ICONS.check}</span>
+        <p>Užklausa išsiųsta</p>
+        <small>Brikers atsakys nurodytu el. paštu ar telefonu.</small>
+        <button type="button" class="cart-sent-close" data-cart-close>Grįžti į studiją</button>
+      </div>
       <footer class="cart-foot">
         <p class="cart-totals"></p>
+        <button type="button" class="cart-quote-open" data-cart-action="quote" hidden>Siųsti užklausą</button>
         <div class="cart-buttons">
           <button type="button" class="primary" data-cart-action="download">Atsisiųsti sąrašą</button>
           <button type="button" data-cart-action="copy">Kopijuoti</button>
-          <a class="cart-email" data-cart-action="email" hidden>Siųsti užklausą</a>
           <button type="button" class="cart-clear" data-cart-action="clear">Išvalyti</button>
         </div>
         <small class="cart-note">Krepšelis saugomas šioje naršyklėje. Kiekius galite pakeisti.</small>
@@ -150,6 +170,25 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
   document.body.append(drawer);
   const list = drawer.querySelector('.cart-items');
   const sheet = drawer.querySelector('.cart-sheet');
+  const form = drawer.querySelector('.cart-quote');
+  const quoteEndpoint = () => String(config().quoteEndpoint || '').trim();
+  const quoteEmail = () => String(config().quoteEmail || '').trim();
+  const privacyUrl = String(config().privacyUrl || '').trim();
+  if (privacyUrl) { const link = form.querySelector('.cart-privacy'); link.href = privacyUrl; link.hidden = false; }
+  let view = 'list', sending = false;
+
+  // Krepšelio langas turi tris vaizdus: sąrašas, užklausos forma ir patvirtinimas.
+  function setView(next) {
+    view = next;
+    drawer.dataset.view = next;
+    drawer.querySelector('#cart-title').textContent = next === 'quote' ? 'Užklausa' : 'Krepšelis';
+    if (next === 'quote') {
+      form.querySelector('.cart-quote-summary').textContent = lines.map(line => `${lineTitle(line)} ${formatQuantity(line.quantity)} ${lineUnit(line)}`).join(', ') + '.';
+      form.querySelector('.cart-quote-error').hidden = true;
+      requestAnimationFrame(() => form.elements.name.focus({ preventScroll: true }));
+    }
+  }
+  setView('list');
 
   function persist() {
     try { localStorage.setItem(CART_KEY, JSON.stringify({ version: 1, items: lines })); } catch { /* Saugykla neprivaloma. */ }
@@ -181,7 +220,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
 
   function renderList(highlight) {
     drawer.querySelector('.cart-count').textContent = lines.length ? `(${lines.length})` : '';
-    drawer.classList.toggle('is-empty', lines.length === 0);
+    drawer.classList.toggle('is-empty', lines.length === 0 && view === 'list');
     list.replaceChildren(...lines.map(line => {
       const row = el('li', 'cart-item');
       row.dataset.key = line.key;
@@ -236,11 +275,61 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
     const paving = lines.filter(l => l.type === 'paving').reduce((sum, l) => sum + l.quantity, 0);
     const kerbs = lines.filter(l => l.type === 'kerb').reduce((sum, l) => sum + l.quantity, 0);
     drawer.querySelector('.cart-totals').textContent = `Trinkelės: ${formatQuantity(paving)} m² · Bortai: ${formatQuantity(kerbs)} m`;
-    const email = drawer.querySelector('.cart-email');
-    const address = String(config().quoteEmail || '').trim();
-    email.hidden = !address;
-    if (address) email.href = `mailto:${address}?subject=${encodeURIComponent('Užklausa iš kiemo studijos')}&body=${encodeURIComponent(cartText(lines))}`;
+    drawer.querySelector('.cart-quote-open').hidden = !quoteEndpoint() && !quoteEmail();
+    drawer.querySelector('[data-cart-action="download"]').classList.toggle('primary', !!drawer.querySelector('.cart-quote-open').hidden);
   }
+
+  function quoteError(message) {
+    const node = form.querySelector('.cart-quote-error');
+    node.textContent = message; node.hidden = !message;
+  }
+
+  function openMail() {
+    const address = quoteEmail();
+    if (!address) return false;
+    location.href = `mailto:${address}?subject=${encodeURIComponent('Užklausa iš kiemo studijos')}&body=${encodeURIComponent(cartText(lines))}`;
+    analytics.track('configurator_cart_export', { method: 'email', item_count: lines.length });
+    return true;
+  }
+
+  async function submitQuote(event) {
+    event.preventDefault();
+    if (sending) return;
+    const field = name => String(form.elements[name].value || '').trim();
+    const contact = { name: field('name'), email: field('email'), phone: field('phone'), place: field('place'), comment: field('comment') };
+    if (!contact.name) { quoteError('Įrašykite vardą.'); form.elements.name.focus(); return; }
+    if (!contact.email && !contact.phone) { quoteError('Įrašykite el. paštą arba telefoną.'); form.elements.email.focus(); return; }
+    if (contact.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email)) { quoteError('Patikrinkite el. pašto adresą.'); form.elements.email.focus(); return; }
+    if (!form.elements.agree.checked) { quoteError('Pažymėkite sutikimą, kad galėtume su jumis susisiekti.'); form.elements.agree.focus(); return; }
+    quoteError('');
+    sending = true;
+    const submit = form.querySelector('.cart-submit');
+    submit.disabled = true; submit.textContent = 'Siunčiama…';
+    try {
+      const response = await fetch(quoteEndpoint(), {
+        method: 'POST',
+        // text/plain: paprasta užklausa be CORS išankstinio patikrinimo; serveris skaito JSON iš teksto.
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+        body: JSON.stringify({ ...contact, website: field('website'), cart: payload(), text: cartText(lines), page: location.href, language: document.documentElement.lang || 'lt' })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || !result.ok) throw new Error(result.message || 'HTTP ' + response.status);
+      const paving = lines.filter(l => l.type === 'paving').reduce((sum, l) => sum + l.quantity, 0);
+      const kerbs = lines.filter(l => l.type === 'kerb').reduce((sum, l) => sum + l.quantity, 0);
+      analytics.track('generate_lead', { lead_source: 'kiemo_studija', item_count: lines.length, paving_m2: number(paving), kerb_m: number(kerbs) });
+      lines.splice(0);
+      persist(); form.reset(); render();
+      setView('sent');
+      drawer.querySelector('.cart-sent-close').focus({ preventScroll: true });
+    } catch (error) {
+      console.error(error);
+      quoteError(quoteEmail() ? `Nepavyko išsiųsti. Bandykite dar kartą arba parašykite ${quoteEmail()}.` : 'Nepavyko išsiųsti. Patikrinkite ryšį ir bandykite dar kartą.');
+    } finally {
+      sending = false; submit.disabled = false; submit.textContent = 'Siųsti užklausą';
+    }
+  }
+  form.addEventListener('submit', submitQuote);
+  form.addEventListener('input', () => { if (!sending) quoteError(''); });
 
   function render(highlight) { renderBadge(); renderInCart(); if (!drawer.hidden) renderList(highlight); }
 
@@ -287,7 +376,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
   function trapFocus(event) {
     if (event.key === 'Escape') { event.preventDefault(); close(); return; }
     if (event.key !== 'Tab') return;
-    const focusable = [...sheet.querySelectorAll('button,input,a[href]')].filter(node => !node.hidden && node.offsetParent !== null);
+    const focusable = [...sheet.querySelectorAll('button,input,textarea,a[href]')].filter(node => !node.closest('.cart-hp')).filter(node => !node.hidden && node.offsetParent !== null);
     if (!focusable.length) return;
     const first = focusable[0], last = focusable[focusable.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -298,6 +387,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
     if (hostCart()) return;
     const wasOpen = !drawer.hidden;
     opener = wasOpen ? opener : document.activeElement;
+    if (!wasOpen || view === 'sent') setView('list');
     drawer.hidden = false;
     renderList(highlight);
     requestAnimationFrame(() => drawer.classList.add('open'));
@@ -320,6 +410,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
     opener?.focus?.({ preventScroll: true });
     opener = null;
     clearArmed = 0;
+    setView('list');
     drawer.querySelector('.cart-clear').textContent = 'Išvalyti';
   }
 
@@ -346,9 +437,15 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
 
   drawer.addEventListener('click', event => {
     if (event.target.closest('[data-cart-close]')) { close(); return; }
+    if (event.target.closest('[data-cart-view="list"]')) { setView('list'); renderList(); drawer.querySelector('.cart-close').focus({ preventScroll: true }); return; }
     const action = event.target.closest('[data-cart-action]')?.dataset.cartAction;
     if (!action || (!lines.length && action !== 'clear')) {
       if (action) { event.preventDefault(); toast('Krepšelis tuščias.'); }
+      return;
+    }
+    if (action === 'quote') {
+      if (quoteEndpoint()) { setView('quote'); analytics.track('configurator_quote_form', { item_count: lines.length }); }
+      else openMail();
       return;
     }
     if (action === 'download') download();
@@ -363,7 +460,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
       persist(); render(); drawer.querySelector('.cart-close').focus();
       return;
     }
-    if (action !== 'clear') analytics.track('configurator_cart_export', { method: action, item_count: lines.length });
+    analytics.track('configurator_cart_export', { method: action, item_count: lines.length });
   });
   addButton.addEventListener('click', () => {
     if (addButton.classList.contains('in-cart')) open(pavingKey(getSelection()));
