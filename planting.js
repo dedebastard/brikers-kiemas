@@ -83,13 +83,20 @@ export function createMeadow(groundTexture=null) {
   material.customProgramCacheKey=()=>'meadow-blade-shade-through';
   // Blades spread over a few centimetres and two short ones fill the lower layer,
   // so neighbouring clumps overlap and the ground shows only in small gaps.
+  // The three tall blades bend; the two short ones are single triangles (11 triangles
+  // a clump, a quarter fewer than five bent blades).
+  const spike=new T.BufferGeometry();
+  spike.setAttribute('position',new T.Float32BufferAttribute([-.037,0,0,.037,0,0,.012,1,.25],3));
+  // A lighter base keeps the triangle as bright on average as a bent blade.
+  spike.setAttribute('color',new T.Float32BufferAttribute([.5,.58,.34,.5,.58,.34,1,.97,.73],3));
+  spike.setIndex([0,1,2]);spike.computeVertexNormals();
   const bases=[[0,0],[.3,.12],[-.26,.2],[.1,-.31],[-.3,-.16]];
   const clumpParts=[blade,blade.clone().scale(.83,.86,.83).rotateY(2.14),
     blade.clone().scale(.74,.75,.74).rotateY(4.16),
-    blade.clone().scale(.9,.5,.9).rotateY(1.05),
-    blade.clone().scale(.85,.44,.85).rotateY(3.3)];
+    spike.clone().scale(.9,.5,.9).rotateY(1.05),
+    spike.clone().scale(.85,.44,.85).rotateY(3.3)];
   clumpParts.forEach((g,i)=>{if(i)g.translate(bases[i][0],0,bases[i][1]);});
-  const clump=mergeGeometries(clumpParts);clumpParts.forEach(g=>g.dispose());
+  const clump=mergeGeometries(clumpParts);clumpParts.forEach(g=>g.dispose());spike.dispose();
   const grass=new T.InstancedMesh(clump,material,24576);
   const obj=new T.Object3D(),color=new T.Color(),dry=new T.Color(0xa29a5e);
   const shades=[0x61753c,0x677e42,0x718544,0x89934c,0x586b38,0x9a985c];
