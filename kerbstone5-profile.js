@@ -22,5 +22,6 @@ export const KERBSTONE5 = {
   depth,
   positions,
   normals: [...IA.normals, 0,1,0, 0,1,0, 0,1,0, 0,1,0, 0,1,0, 0,1,0],
-  colors: ['ia-grey', 'ia-black']
+  // Brikers colour table: grey, red, brown and black (no red kerb photo yet).
+  colors: ['ia-grey', 'ia-brown', 'ia-black']
 };

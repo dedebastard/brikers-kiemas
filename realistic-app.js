@@ -18,6 +18,7 @@ import { IA_COLORS } from './ia-profile.js';
 import { QUADRO, QUADRO_COLORS } from './quadro-profile.js';
 import { makeQuadroData } from './quadro.js';
 import { PRODUCTS } from './products.js';
+import { COLOUR_GROUPS, colourGroupOf } from './colour-range.js';
 import { makeFinishPicker } from './paving-colour-layout.js';
 import { PATTERN_NAMES, patternsFor, resolvePattern } from './laying-patterns.js';
 import * as THREE from 'three';
@@ -83,7 +84,7 @@ function standardFinishKey(id){
 const YELLOW_PHOTO={texture:'plain-photo-yellow.webp',swatchFile:'plain-photo-yellow-swatch.webp',physicalSizeM:[1728/3875,1152/3875],lazy:true};
 function plainPhotoVariation(id){
  const key=standardFinishKey(id);
- return id==='tactile-yellow'||(!!key&&!key.endsWith('-abrasive'));
+ return id==='tactile-yellow'||id==='yellow'||(!!key&&!key.endsWith('-abrasive'));
 }
 function standardColorId(product,key){return product.colors?.find(id=>standardFinishKey(id)===key)||key;}
 function sharedStandardFinishRecord(c){const key=standardFinishKey(c.id);return key?{...c,...STANDARD_FINISHES[key]}:c;}
@@ -160,7 +161,18 @@ const KOMO_COLORS = [
  {id:'komo-signature-white-marble',name:'White Marble',surface:'Signature'},
  {id:'komo-signature-white-pearl',name:'White Pearl',surface:'Signature'}
 ].map(c=>({...c,texture:c.id+'.webp',swatchFile:c.id+'-swatch.webp',atlas:true,lazy:true})).map(sharedBlackPearlRecord).map(sharedStandardFinishRecord).map(sharedColourmixRecord);
-const colorIds = [VENERA_SURFACE.id,...POLYGON_COLORS.map(c=>c.id),...SOHO_COLORS.map(c=>c.id),...OSAKA_COLORS.map(c=>c.id),...BRIKERS_COLORS.map(c=>c.id),...DAILE_COLORS.map(c=>c.id),...DEKOR240_COMFORT_COLORS.map(c=>c.id),...DEKOR240_COLORS.map(c=>c.id),...KOMO_COLORS.map(c=>c.id),...TETRIS_T_COLORS.map(c=>c.id),...TETRIS_COLORS.map(c=>c.id),...MITAVA_COLORS.map(c=>c.id),...STANDARD_FINISH_KEYS,'silver','moon','signature-white-marble','signature-black-pearl','signature-quartz','barons-white-mix','tactile-yellow','tactile-white','tactile-black','garden-grey','garden-black','quadro-grey','quadro-black',...IA_COLORS.map(c=>c.id),...QUADRO8_COLORS.map(c=>c.id)];
+// Shared colours of the Brikers colour lines that no older palette listed: Yellow
+// (the plain yellow photo), the Colormix photo atlases under their own names, and
+// the Signature pearl/marble photos from Dekor Daile for every product.
+const SHARED_LINE_COLORS = [
+ {id:'yellow',name:'Geltona',surface:'Colour',...YELLOW_PHOTO},
+ {id:'amber',name:'Amber',surface:'Colourmix'},
+ {id:'mercury',name:'Mercury',surface:'Colourmix'},
+ {id:'bronze',name:'Bronze',surface:'Colourmix'},
+ {id:'signature-white-pearl',name:'White Pearl',surface:'Signature',texture:'daile-signature-white-pearl.webp',swatchFile:'daile-signature-white-pearl-swatch.webp',physicalSizeM:[.490,.210],lazy:true},
+ {id:'signature-black-marble',name:'Black Marble',surface:'Signature',texture:'daile-signature-black-marble.webp',swatchFile:'daile-signature-black-marble-swatch.webp',physicalSizeM:[.490,.210],lazy:true}
+].map(sharedColourmixRecord);
+const colorIds = [VENERA_SURFACE.id,...SHARED_LINE_COLORS.map(c=>c.id),...POLYGON_COLORS.map(c=>c.id),...SOHO_COLORS.map(c=>c.id),...OSAKA_COLORS.map(c=>c.id),...BRIKERS_COLORS.map(c=>c.id),...DAILE_COLORS.map(c=>c.id),...DEKOR240_COMFORT_COLORS.map(c=>c.id),...DEKOR240_COLORS.map(c=>c.id),...KOMO_COLORS.map(c=>c.id),...TETRIS_T_COLORS.map(c=>c.id),...TETRIS_COLORS.map(c=>c.id),...MITAVA_COLORS.map(c=>c.id),...STANDARD_FINISH_KEYS,'silver','moon','signature-white-marble','signature-black-pearl','signature-quartz','barons-white-mix','tactile-yellow','tactile-white','tactile-black','garden-grey','garden-black','quadro-grey','quadro-black',...IA_COLORS.map(c=>c.id),...QUADRO8_COLORS.map(c=>c.id)];
 // Keep old saved choices and shared links usable when a catalogue model retires.
 const productRedirects={
   urban6:'urban6ModernModel',tile8:'tile7',tile8PlusClassic:'tile7PlusClassic',
@@ -196,8 +208,24 @@ if(query.has('main')||query.has('colourLayout')||query.has('extraColours')){
 if(query.has('pattern'))rememberedPatterns[state.product]=query.get('pattern');
 normalizeProductColors();
 
+// The same chart colour under another product's id: komo-moon, soho-moon and moon are all Moon.
+function lineColourKey(id){
+  if(typeof id!=='string')return null;
+  const mix=colourmixKey(id);if(mix)return 'colourmix-'+mix;
+  if(id===VENERA_SURFACE.id)return 'colourmix-venera';
+  const signature=id.match(/signature-(.+)$/);if(signature)return 'signature-'+signature[1];
+  if(id==='tactile-yellow')return 'yellow';
+  return standardFinishKey(id)||id;
+}
+
 function normalizeProductColors(){
   const product=PRODUCTS[state.product];
+  if(product.colors&&!isPavingColorAllowed(state.main,product)){
+    // Same colour, else the same hue in the Color line (Black Abrasive -> Black).
+    const wanted=lineColourKey(state.main),hue=wanted?.replace(/-abrasive$/,'');
+    const match=product.colors.find(id=>lineColourKey(id)===wanted)||product.colors.find(id=>lineColourKey(id)===hue);
+    if(match)state.main=match;
+  }
   if(amberVariation(state.main)){
     state.main=product.colors?.find(amberVariation)??state.main;
   }
@@ -241,13 +269,17 @@ function normalizeProductColors(){
   }
   const standard=standardFinishKey(state.main);
   if(standard||!isPavingColorAllowed(state.main,product))state.main=standardColorId(product,standard||'grey');
+  if(!isPavingColorAllowed(state.main,product)){
+    const hue=lineColourKey(state.main)?.replace(/-abrasive$/,'');
+    state.main=product.colors?.find(id=>lineColourKey(id)===hue)??product.colors?.[0]??'grey';
+  }
   state.border=kerbColorFor(state.kerb,state.border);
   const remap=id=>{
     const standard=standardFinishKey(id);
     if(standard)return standardColorId(product,standard);
     if(isPavingColorAllowed(id,product))return id;
-    const mix=colourmixKey(id);
-    return mix&&(product.colors||colorIds).find(candidate=>colourmixKey(candidate)===mix&&isPavingColorAllowed(candidate,product));
+    const wanted=lineColourKey(id);
+    return (product.colors||colorIds).find(candidate=>lineColourKey(candidate)===wanted&&isPavingColorAllowed(candidate,product));
   };
   state.extraColours=[...new Set(state.extraColours.map(remap))].filter(id=>id&&id!==state.main&&isPavingColorAllowed(id,product)).slice(0,MAX_PAVING_COLOURS-1);
 }
@@ -256,7 +288,7 @@ function kerbColorFor(kerb,color){
   const allowed=kerbColors(kerb);
   return allowed.includes(color)?color:allowed.find(id=>id.endsWith(color.endsWith('-black')?'-black':'-grey'))||allowed[0];
 }
-function isPavingColorAllowed(id,product){if(id===VENERA_SURFACE.id)return product.venera===true;const standard=standardFinishKey(id);if(standard)return standardColorId(product,standard)===id;if(id.startsWith('quadro-')||id.startsWith('ia-'))return false;return product.colors?product.colors.includes(id):!id.startsWith('polygon-')&&!id.startsWith('soho-')&&!id.startsWith('osaka-')&&!id.startsWith('brikers-')&&!id.startsWith('daile-')&&!id.startsWith('dekor240-')&&!id.startsWith('komo-')&&!id.startsWith('tetris-')&&!id.startsWith('mitava-')&&!id.startsWith('tactile-')&&!id.startsWith('garden-')&&(id!=='barons-white-mix'||state.product==='barons240Comfort');}
+function isPavingColorAllowed(id,product){if(id===VENERA_SURFACE.id)return product.venera===true;const standard=standardFinishKey(id);if(standard)return product.colors?product.colors.find(c=>standardFinishKey(c)===standard)===id:standardColorId(product,standard)===id;if(id.startsWith('quadro-')||id.startsWith('ia-'))return false;return product.colors?product.colors.includes(id):!id.startsWith('polygon-')&&!id.startsWith('soho-')&&!id.startsWith('osaka-')&&!id.startsWith('brikers-')&&!id.startsWith('daile-')&&!id.startsWith('dekor240-')&&!id.startsWith('komo-')&&!id.startsWith('tetris-')&&!id.startsWith('mitava-')&&!id.startsWith('tactile-')&&!id.startsWith('garden-')&&(id!=='barons-white-mix'||state.product==='barons240Comfort');}
 function isColorAllowed(id,zone=state.zone){return zone==='border'?kerbColors().includes(id):isPavingColorAllowed(id,PRODUCTS[state.product]);}
 function usesAtlas(id,productId=state.product){return usesPhotoAtlas(id)||(productId==='barons240Comfort'&&id==='barons-white-mix');}
 
@@ -322,57 +354,75 @@ function makeColorRecords(data) {
   return [
     ...STANDARD_FINISH_KEYS.map(id=>({id,...STANDARD_FINISHES[id]})),
     ...data.colors.filter(c=>!standardFinishKey(c.id)),
-    VENERA_SURFACE,...MITAVA_COLORS,...TETRIS_COLORS,...TETRIS_T_COLORS,...KOMO_COLORS,
+    VENERA_SURFACE,...SHARED_LINE_COLORS,...MITAVA_COLORS,...TETRIS_COLORS,...TETRIS_T_COLORS,...KOMO_COLORS,
     ...DEKOR240_COLORS,...DEKOR240_COMFORT_COLORS,...DAILE_COLORS,...BRIKERS_COLORS,...OSAKA_COLORS,...SOHO_COLORS,...POLYGON_COLORS,
     {id:'barons-white-mix',name:'White + White Abrasive',surface:'Mix',texture:'barons-white-mix-atlas.webp',atlas:true,onlyProduct:'barons240Comfort'},
     ...TACTILE_COLORS.map(c=>c.id==='tactile-yellow'?{...c,...YELLOW_PHOTO}:c),...GARDEN_COLORS,...QUADRO_COLORS,...IA_COLORS,...QUADRO8_COLORS
-  ].map(sharedBlackPearlRecord).map(sharedStandardFinishRecord).map(sharedColourmixRecord);
+  ].map(sharedBlackPearlRecord).map(sharedStandardFinishRecord).map(sharedColourmixRecord).map(signatureName);
+}
+
+// The swatches stand in a "Signature" line, so the name itself drops the word: "White Marble".
+function signatureName(c){
+  if(c.surface!=='Signature'||!/^signature /i.test(c.name))return c;
+  return {...c,name:c.name.replace(/^signature /i,'').replace(/(^|\s)\p{Ll}/gu,letter=>letter.toUpperCase())};
 }
 
 function selectedRecord(zone=state.zone) { return colorRecords.find(c => c.id === state[zone]); }
 function selectedPavingIds(selection=state){return selection.colourLayout==='single'?[selection.main]:[selection.main,...selection.extraColours];}
 function pavingColourNames(){return selectedPavingIds().map(id=>colorRecords.find(c=>c.id===id).name).join(' · ');}
-function colorSwatch(id){if(id==='tactile-yellow')return './assets/'+YELLOW_PHOTO.swatchFile;if(id===VENERA_SURFACE.id)return './assets/'+VENERA_SURFACE.swatchFile;const key=colourmixKey(id==='silver-300'?'silver':id);if(key)return './assets/'+COLOURMIX_SURFACES[key].swatchFile;const standard=standardFinishKey(id);if(standard)return './assets/'+STANDARD_FINISHES[standard].swatchFile;if(isBlackPearl(id)||id==='urban-black-pearl')return './assets/'+BLACK_PEARL_SURFACE.swatchFile;const record=MITAVA_COLORS.find(c=>c.id===id&&c.swatchFile)||QUADRO8_COLORS.find(c=>c.id===id)||POLYGON_COLORS.find(c=>c.id===id)||SOHO_COLORS.find(c=>c.id===id)||OSAKA_COLORS.find(c=>c.id===id)||BRIKERS_COLORS.find(c=>c.id===id)||DAILE_COLORS.find(c=>c.id===id)||DEKOR240_COMFORT_COLORS.find(c=>c.id===id)||DEKOR240_COLORS.find(c=>c.id===id)||KOMO_COLORS.find(c=>c.id===id)||TETRIS_COLORS.find(c=>c.id===id)||TETRIS_T_COLORS.find(c=>c.id===id);return record?'./assets/'+(record.swatchFile||record.texture):'./assets/'+(MITAVA_COLORS.find(c=>c.id===id)?.swatch||id)+'-swatch.webp';}
+function colorSwatch(id){if(id==='tactile-yellow')return './assets/'+YELLOW_PHOTO.swatchFile;if(id===VENERA_SURFACE.id)return './assets/'+VENERA_SURFACE.swatchFile;const key=colourmixKey(id==='silver-300'?'silver':id);if(key)return './assets/'+COLOURMIX_SURFACES[key].swatchFile;const standard=standardFinishKey(id);if(standard)return './assets/'+STANDARD_FINISHES[standard].swatchFile;if(isBlackPearl(id)||id==='urban-black-pearl')return './assets/'+BLACK_PEARL_SURFACE.swatchFile;const record=SHARED_LINE_COLORS.find(c=>c.id===id)||MITAVA_COLORS.find(c=>c.id===id&&c.swatchFile)||QUADRO8_COLORS.find(c=>c.id===id)||POLYGON_COLORS.find(c=>c.id===id)||SOHO_COLORS.find(c=>c.id===id)||OSAKA_COLORS.find(c=>c.id===id)||BRIKERS_COLORS.find(c=>c.id===id)||DAILE_COLORS.find(c=>c.id===id)||DEKOR240_COMFORT_COLORS.find(c=>c.id===id)||DEKOR240_COLORS.find(c=>c.id===id)||KOMO_COLORS.find(c=>c.id===id)||TETRIS_COLORS.find(c=>c.id===id)||TETRIS_T_COLORS.find(c=>c.id===id);return record?'./assets/'+(record.swatchFile||record.texture):'./assets/'+(MITAVA_COLORS.find(c=>c.id===id)?.swatch||id)+'-swatch.webp';}
 
 function paletteFor(zone){
-  if(zone==='border')return colorRecords;
-  const product=PRODUCTS[state.product];
-  return [
-    ...STANDARD_FINISH_KEYS.map(key=>colorRecords.find(c=>c.id===standardColorId(product,key))),
-    ...colorRecords.filter(c=>!standardFinishKey(c.id))
-  ];
+  const ids=zone==='border'?kerbColors():PRODUCTS[state.product].colors||colorIds;
+  return ids.map(id=>colorRecords.find(c=>c.id===id)).filter(color=>color&&isColorAllowed(color.id,zone));
 }
 
-// Paving and kerbs each have their own swatches, so both are visible at once.
+function swatchButton(zone,color){
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'color-button';
+  button.dataset.color = color.id;
+  button.dataset.zone = zone;
+  button.title = color.name;
+  button.setAttribute('aria-label', color.name);
+  button.setAttribute('aria-pressed', 'false');
+  const chip = document.createElement('span');
+  chip.className = 'color-chip';
+  chip.style.backgroundImage = `url("${colorSwatch(color.id)}")`;
+  const label = document.createElement('span');
+  label.className = 'color-name';
+  label.textContent = color.name;
+  button.append(chip,label);
+  const preview=()=>previewStepValue(zone==='border'?'#kerb-colour-value':'#colour-value',color.name);
+  button.addEventListener('pointerenter', () => {warmSurfaceOnIntent(color.id);preview();});
+  button.addEventListener('pointerleave', () => {clearTimeout(surfaceIntentTimer);endPreview();});
+  button.addEventListener('focus', () => {warmSurfaceOnIntent(color.id);preview();});
+  button.addEventListener('blur', endPreview);
+  button.addEventListener('click', () => pickColour(zone,color.id));
+  return button;
+}
+
+// Paving and kerbs each have their own swatches, so both are visible at once. The
+// swatches sit in the Brikers colour lines (Color, Abrasive, Colormix, Signature),
+// one row per line with its name in front, as on the Brikers colour chart.
 function buildPalette() {
   for(const [zone,container] of [['main',$('#color-grid')],['border',$('#kerb-color-grid')]]){
-    const buttons=[];
-    for (const color of paletteFor(zone)) {
-      if(!color||!isColorAllowed(color.id,zone))continue;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'color-button';
-      button.dataset.color = color.id;
-      button.dataset.zone = zone;
-      button.title = color.name;
-      button.setAttribute('aria-label', color.name);
-      button.setAttribute('aria-pressed', 'false');
-      const chip = document.createElement('span');
-      chip.className = 'color-chip';
-      chip.style.backgroundImage = `url("${colorSwatch(color.id)}")`;
-      const label = document.createElement('span');
-      label.className = 'color-name';
-      label.textContent = color.name;
-      button.append(chip,label);
-      const preview=()=>previewStepValue(zone==='border'?'#kerb-colour-value':'#colour-value',color.name);
-      button.addEventListener('pointerenter', () => {warmSurfaceOnIntent(color.id);preview();});
-      button.addEventListener('pointerleave', () => {clearTimeout(surfaceIntentTimer);endPreview();});
-      button.addEventListener('focus', () => {warmSurfaceOnIntent(color.id);preview();});
-      button.addEventListener('blur', endPreview);
-      button.addEventListener('click', () => pickColour(zone,color.id));
-      buttons.push(button);
+    const palette=paletteFor(zone),lines=[];
+    for(const group of COLOUR_GROUPS){
+      const colours=palette.filter(color=>colourGroupOf(color)===group.id);
+      if(!colours.length)continue;
+      const line=document.createElement('div');
+      line.className='colour-line';line.dataset.line=group.id;
+      line.setAttribute('role','group');
+      const name=document.createElement('span');
+      name.className='colour-line-name';name.textContent=group.name;
+      name.id=zone+'-line-'+group.id;line.setAttribute('aria-labelledby',name.id);
+      const swatches=document.createElement('div');
+      swatches.className='colour-line-swatches';
+      swatches.append(...colours.map(color=>swatchButton(zone,color)));
+      line.append(name,swatches);lines.push(line);
     }
-    container.replaceChildren(...buttons);
+    container.replaceChildren(...lines);
   }
 }
 
@@ -444,7 +494,9 @@ function selectPattern(id){
 
 const EDGE_NOTES={modern:'„Modern“ – mikro nuožulna. ',comfort:'„Comfort“ – be nuožulnos. ',classic:'„Classic“ – ryški V formos nuožulna. '};
 function surfaceLabel(product,color){
-  return product.tactile ? 'Taktilinis paviršius' : color.surface === 'Mix' ? 'White / White Abrasive · 50/50' : color.surface === 'Colourmix' ? 'Colourmix paviršius' : color.surface === 'Signature' ? 'Signature paviršius' : color.surface === 'Abrasive' ? 'Abrasive paviršius' : 'Lygus paviršius';
+  if(product.tactile)return 'Taktilinis paviršius';
+  if(color.surface==='Mix')return 'White / White Abrasive · 50/50';
+  return COLOUR_GROUPS.find(group=>group.id===colourGroupOf(color)).name;
 }
 
 function updateUI() {

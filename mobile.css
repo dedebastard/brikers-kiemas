@@ -5,7 +5,7 @@
     --mobile-inline:clamp(12px,4vw,24px);
     --topbar:calc(52px + env(safe-area-inset-top,0px));
     --mobile-dock-height:calc(84px + max(4px,env(safe-area-inset-bottom,0px)));
-    --swatch-cols:7;--step-gap:16px;
+    --step-gap:18px;--swatch:38px;--swatch-gap:8px;--plate:64px;--plate-gap:10px;
   }
   html{scrollbar-width:none}
   html::-webkit-scrollbar{display:none}
@@ -50,7 +50,7 @@
   .panel[data-active-pane=colors] .step-colour>.step-head>:not(.step-value),
   .panel[data-active-pane=kerbs] .step-kerb>.step-head>:not(.step-value){display:none}
   .panel[data-active-pane=colors] .step-value,.panel[data-active-pane=kerbs] .step-value{margin-left:0;text-align:left}
-  .mobile-panel-done{min-height:40px;padding:0 14px;border-radius:10px;background:var(--sunken);color:var(--ink);font-size:13px;font-weight:600}
+  .mobile-panel-done{min-height:40px;padding:0 16px;border-radius:999px;background:var(--sunken);color:var(--ink);font-size:13px;font-weight:600}
   .panel>.step,.panel>.panel-note{display:none}
   .panel[data-active-pane=paving]>.step-product,.panel[data-active-pane=paving]>.step-pattern,
   .panel[data-active-pane=colors]>.step-colour,.panel[data-active-pane=kerbs]>.step-kerb{display:block}
@@ -60,10 +60,10 @@
     display:block;position:static;width:auto;min-width:0;padding:6px 0 0;border:0;box-shadow:none;animation:none
   }
   .product-options{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
-  .color-grid{grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px}
-  .pattern-grid{grid-template-columns:repeat(auto-fill,minmax(70px,1fr))}
-  .step-pattern:has(.pattern-button:only-child){grid-template-columns:96px minmax(0,1fr)}
-  .step-pattern:has(.pattern-button:only-child){display:grid}
+  .color-grid{gap:10px}
+  .colour-line{grid-template-columns:76px minmax(0,1fr)}
+  .colour-line-name{font-size:12px}
+  .panel[data-active-pane=paving]>.step-pattern:has(.pattern-button:only-child){display:grid}
   .segmented button{height:34px;font-size:12.5px}
   .product-select{height:44px;font-size:16px}
   .select-chevron{top:14px}
@@ -86,7 +86,7 @@
   .mobile-choices{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
   .mobile-choices button{
     min-width:0;height:46px;display:flex;justify-content:center;align-items:center;gap:7px;
-    border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:13px;font-weight:560;color:var(--ink-soft)
+    border:1px solid var(--line);border-radius:999px;background:var(--surface);font-size:13px;font-weight:560;color:var(--ink-soft)
   }
   .mobile-choices button[aria-expanded=true]{background:var(--ink);border-color:var(--ink);color:#fff}
   .mobile-choices .ico{width:17px;height:17px}
