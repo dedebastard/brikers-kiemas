@@ -34,6 +34,7 @@ import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, JOINT_FILL_LEVEL } from './paving
 import { enableJointShade } from './joint-shade.js';
 import { enablePlainStones } from './plain-stone.js';
 import { createStillFrame, STILL_OFFSETS } from './still-frame.js';
+import { installStudioServices } from './studio-services.js';
 
 const $ = (selector) => document.querySelector(selector);
 const $$ = (selector) => [...document.querySelectorAll(selector)];
@@ -286,7 +287,7 @@ const pickingPoint = new THREE.Vector3();
 const view = $('#viewer');
 const canvas = $('#scene');
 const clock = new THREE.Clock();
-let landscape, shadowLight, lawnGroundMaterial, lawnBlades, garageLight, garageTufts, mobileControls, productPicker;
+let landscape, shadowLight, lawnGroundMaterial, lawnBlades, garageLight, garageTufts, mobileControls, productPicker, studioServices;
 
 function toast(message) {
   $('#toast').textContent = message;
@@ -297,6 +298,24 @@ function toast(message) {
 
 function persist() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify({house:state.house,product:state.product,kerb:state.kerb,main:state.main,border:state.border,colourLayout:state.colourLayout,extraColours:state.extraColours,patterns:rememberedPatterns})); } catch {}
+  studioServices?.selectionChanged();
+}
+
+// The current choice with display names, for analytics, the cart and a page that embeds the studio.
+function selectionSnapshot(){
+  const product=PRODUCTS[state.product],kerb=kerbPresentation(state.kerb),pattern=currentPattern(),kerbColour=selectedRecord('border');
+  const absolute=path=>new URL(path,location.href).href;
+  const params=new URLSearchParams({product:state.product,main:state.main,border:state.border,kerb:state.kerb,pattern});
+  if(state.colourLayout!=='single'){params.set('colourLayout',state.colourLayout);params.set('extraColours',state.extraColours.join(','));}
+  return {
+    product:{id:state.product,name:product.name,category:PRODUCT_CATEGORIES.find(category=>category.products.includes(state.product))?.name??'',dimensions:product.dimensionLabel||product.dimensionsMm.join(' × ')+' mm'},
+    colours:selectedPavingIds().map(id=>{const record=colorRecords.find(c=>c.id===id);return {id,name:record.name,surface:product.tactile?'Taktilinis':record.surface,swatch:absolute(colorSwatch(id==='silver'?'silver-300':id))};}),
+    colourLayout:{id:state.colourLayout,name:COLOUR_LAYOUT_NAMES[state.colourLayout]},
+    pattern:{id:pattern,name:PATTERN_NAMES[pattern]},
+    kerb:{id:state.kerb,name:kerb.name,dimensions:kerb.dimensionsMm.join(' × ')+' mm'},
+    kerbColour:{id:state.border,name:kerbColour.name,surface:kerbColour.surface,swatch:absolute(colorSwatch(state.border))},
+    link:`${location.origin}${location.pathname}?${params}`
+  };
 }
 
 function makeColorRecords(data) {
@@ -1114,6 +1133,7 @@ async function readJSON(path) {
 }
 
 async function init() {
+  try{studioServices=installStudioServices({getSelection:selectionSnapshot,toast});}catch(error){console.error(error);}
   mobileControls=installMobileControls(document,section=>{
     if(productPicker?.browsing)productPicker.closeBrowser(false);
     const zone=section==='kerbs'?'border':'main';
@@ -1186,6 +1206,7 @@ async function init() {
   buildPalette();installInteraction();resize();
   productPicker.enableSelection();
   $('#loading').classList.add('done');requestRender();warmCommonSurfaces();
+  try{studioServices?.ready();}catch(error){console.error(error);}
 }
 
 init().catch(error=>showError(error?.message || 'Nepavyko įkelti vizualizacijos. Bandykite atnaujinti puslapį.'));
