@@ -515,8 +515,13 @@ function setSurface(material, id) {
   material.color.set('#ffffff');
   material.map = textures.get(key||standard||id);
   material.normalMap = surfaceNormals.get(key||id) || null;
-  material.bumpMap = key||id===VENERA_SURFACE.id ? null : concreteGrain;
-  material.bumpScale = (id.includes('signature-')||id.startsWith('ia-')&&/marble|pearl/.test(id)) ? .00012 : id.includes('abrasive') ? .00010 : .000018;
+  // In a paver photo the light grains are the exposed aggregate. Used as relief, the
+  // low sun picks them out up close; mip levels flatten it with distance. Marble and
+  // pearl veins are colour, not relief, so those keep the fine grain only.
+  const veined=id.includes('signature-')||id.startsWith('ia-')&&/marble|pearl/.test(id);
+  const photoRelief=!!material.map&&!veined;
+  material.bumpMap = key||id===VENERA_SURFACE.id ? null : photoRelief ? material.map : concreteGrain;
+  material.bumpScale = veined ? .00012 : id.includes('abrasive') ? .0015 : photoRelief ? .0005 : .000018;
   material.roughness = usesPhotoAtlas(id)?.95:(id.includes('signature-')||id.startsWith('ia-')&&/marble|pearl/.test(id)) ? .92 : id.includes('abrasive') ? .96 : .86;
   if(shaderInputs[0]!==!!material.map||shaderInputs[1]!==!!material.normalMap||shaderInputs[2]!==!!material.bumpMap)material.needsUpdate=true;
   if(!material.normalMap&&realismNormal){material.normalMap=realismNormal;material.normalScale.set(.55,.55);material.needsUpdate=true;}
@@ -715,7 +720,7 @@ async function buildHouse() {
   lawnGroundMaterial=new THREE.MeshStandardMaterial({color:'#c2edba',map:grassTex,normalMap:realismNormal,normalScale:new THREE.Vector2(.5,.5),roughness:.96});
   enableGarageDaylight(lawnGroundMaterial,garageLight,'lawn');
   applyGroundLighting(lawnGroundMaterial,contactMap);
-  meadow=createMeadow();yardScene.add(meadow.group,createGarden());
+  meadow=createMeadow(grassTex);yardScene.add(meadow.group,createGarden());
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,160),lawnGroundMaterial);
   ground.rotation.x=-Math.PI/2;ground.position.y=-.012;ground.receiveShadow=true;yardScene.add(ground);
   const [x0,x1,z0,z1]=house.surface.bounds;
@@ -783,7 +788,7 @@ function createBorder(){
   const data=makeQuadroData(null,state.kerb,testHouse.info.kerbRuns,{colourmix:!!colourmixKey(state.border)});
   border=new THREE.Mesh(geometryFromPaving(data),borderMaterial);
   border.geometry.computeBoundingBox();
-  if(meadow)meadow.group.position.y=border.geometry.boundingBox.max.y-.015;
+  if(meadow){meadow.group.position.y=border.geometry.boundingBox.max.y-.015;meadow.fitKerb(QUADRO[state.kerb].depth);}
   border.castShadow=border.receiveShadow=true;border.userData.zone='border';yardScene.add(border);
   shadowLight.shadow.needsUpdate=true;if(ssaoPass)ssaoPass.invalid=true;
 }
