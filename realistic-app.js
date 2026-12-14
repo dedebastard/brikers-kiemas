@@ -814,12 +814,25 @@ function pavingMaterial(id){
   return extraPavingMaterials.get(id);
 }
 
+// Camera positions the fixed views can take, as segments: wide and tall screens move
+// the kerb and overhead cameras closer (setCamera). Whole stones far from all of them
+// get lighter meshes (stone-lod.js).
+let pavingViews=null;
+function stoneLodViews(presets){
+  const closer=(name,nearest)=>{
+    const view=presets[name];if(!view)return null;
+    const target=new THREE.Vector3(...view.target),offset=new THREE.Vector3(...view.position).sub(target);
+    return [...target.addScaledVector(offset,nearest).toArray(),...view.position];
+  };
+  return [[...TALL_VIEW.position,...WIDE_VIEW.position],closer('kerb',.5),closer('overhead',.3)].filter(Boolean).map(s=>s.map(v=>+v.toFixed(3)));
+}
+
 function pavingSpec(selection=state){
   const {product:productId}=selection,product=PRODUCTS[productId];
   const finishes=selectedPavingIds(selection).map((id,index)=>pavingFinish(id,index,productId));
   const layout=finishes.length>1?selection.colourLayout:'single';
   const options={...finishes[0],pattern:resolvePattern(productId,rememberedPatterns[productId]),
-    compactBermuda:true,jointWidth:PAVING_JOINT_WIDTH,
+    compactBermuda:true,jointWidth:PAVING_JOINT_WIDTH,lodViews:pavingViews,
     instanceFull:(product.permeable||product.instanced)&&(!finishes[0].atlas||finishes[0].colourmix),
     allowFinishInstances:finishes.every(f=>!f.atlas||f.colourmix)};
   return {product:productId,options,layout,finishes};
@@ -827,6 +840,7 @@ function pavingSpec(selection=state){
 
 async function createPaving(rebuildBorder=true,prepared=null){
   const revision=++pavingRevision,initial=!sceneReady;
+  pavingViews??=stoneLodViews(testHouse.info.presets);
   const spec=pavingSpec(),{product:productId,layout,finishes}=spec;
   const product=PRODUCTS[productId],exclusions=[],mixed=finishes.length>1;
   pavingBuilder??=createPavingBuilder(testHouse.info.pavingTriangles);
@@ -1117,6 +1131,7 @@ async function init() {
   const paletteReady=catalogueReady.then(()=>Promise.all([state.main,...state.extraColours,state.border].map(loadColorTexture)));
   // The paving needs only the plan and the catalogue, so the worker lays it while the model and light load.
   const pavingReady=Promise.all([readJSON('./assets/test-house-layout.json'),catalogueReady]).then(([info])=>{
+    pavingViews??=stoneLodViews(info.presets);
     pavingBuilder??=createPavingBuilder(info.pavingTriangles);return pavingBuilder(pavingSpec());
   }).catch(()=>null);
   // Light from the small HDR; the sharp sky and trees behind the house come from a baked image.

@@ -1,5 +1,6 @@
 // Presentation clearance for the courtyard. Source CAD meshes and downloadable
 // product models retain their measured dimensions and original edge profiles.
+import {withLevels} from './stone-lod.js';
 export const PAVING_JOINT_WIDTH=.005;
 export const JOINT_FILL_COLOR='#66635b';
 export const JOINT_FILL_LEVEL=.049;
@@ -44,6 +45,7 @@ export function profileWithJointClearance(source,product,width){
   pieces.push({...piece,bounds,...(outline&&interlocking?{footprint:outline}:{})});start=end;
  }
  const result={...source,positions,normals,pieces,bounds:[Math.min(...pieces.map(p=>p.bounds[0])),Math.max(...pieces.map(p=>p.bounds[1])),Math.min(...pieces.map(p=>p.bounds[2])),Math.max(...pieces.map(p=>p.bounds[3]))],renderJointWidth:width};
+ withLevels(source,result,level=>profileWithJointClearance(level,product,width));
  variants.set(key,result);
  if(source.cutProfile)result.cutProfile=source.cutProfile===source?result:profileWithJointClearance(source.cutProfile,product,width);
  return result;

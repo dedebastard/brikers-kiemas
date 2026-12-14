@@ -2,6 +2,7 @@ import {makeProfilePavingData} from './tavr-paving.js';
 import {rectangularPlacements} from './pattern-placements.js';
 import {profileWithJointClearance} from './paving-joints.js';
 import {houseCutProfile} from './house-cut-profile.js';
+import {withLevels} from './stone-lod.js';
 
 const meshes=new WeakMap(),variants=new WeakMap(),reliefCuts=new WeakMap(),straightCuts=new WeakMap();
 const yTop=.06;
@@ -69,6 +70,7 @@ export function orientTemplate(source,angle=0,shear=0){
   const lx=x*c+z*s,lnz=-nx*s+nz*c;
   return source.mapUV(lx,y,-x*s+z*c-shear*lx,nx*c+nz*s+shear*lnz,ny,lnz,seed,piece);
  };
+ withLevels(source,t,level=>orientTemplate(level,angle,shear));
  cache.set(key,t);
  if(source.cutProfile)t.cutProfile=source.cutProfile===source?t:orientTemplate(source.cutProfile,angle,shear);
  return t;

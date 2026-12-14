@@ -2,6 +2,7 @@ import { photoAtlasUV, plainPhotoUV, profilePieces, profilePieceAt, pieceUV } fr
 import { TAVR_PROFILES } from './tavr-profiles.js';
 import { profileWithJointClearance } from './paving-joints.js';
 import { stoneLightness, stoneTint } from './stone-tone.js';
+import { stoneLevel } from './stone-lod.js';
 
 function hash(x,y){let h=Math.imul(x+153,374761393)^Math.imul(y+923,668265263);h=Math.imul(h^(h>>>13),1274126177);return ((h^(h>>>16))>>>0)/4294967296;}
 function clip(poly,axis,boundary,greater){
@@ -62,7 +63,7 @@ export function makeProfilePavingData(bounds,exclusions,product,sourceTemplate,o
   let finishIndices=options.pickFinish?new Uint8Array(capacity):null;
   const grow=()=>{capacity=Math.ceil(capacity*1.5);for(const key of ['positions','normals','uvs','colors']){const old={positions,normals,uvs,colors}[key],next=new Float32Array(capacity*(key==='uvs'?2:3));next.set(old);if(key==='positions')positions=next;else if(key==='normals')normals=next;else if(key==='uvs')uvs=next;else colors=next;}if(finishIndices){const next=new Uint8Array(capacity);next.set(finishIndices);finishIndices=next;}};
   for(const tile of placements){
-    const template=tile.clipped?(sourceTemplate.cutProfile||sourceTemplate):sourceTemplate;
+    const template=tile.clipped?(sourceTemplate.cutProfile||sourceTemplate):stoneLevel(sourceTemplate,tile.x,tile.z,options.lodViews);
     const triangleSide=tile.triangleSide??options.triangleSide;
     const finishes=options.pickFinish&&atlasPieces.map(piece=>tile.finish??
       options.pickFinish(tile.x+piece.cx,tile.z+piece.cz,tile.col,tile.col===undefined?undefined:tile.row,piece.index,triangleSide));
