@@ -46,8 +46,13 @@ const glslFloat = x => Number.isInteger(x) ? x.toFixed(1) : String(+x.toFixed(5)
 const TABLE = `const vec4 PLAIN_STONES[${PLAIN_STONE_TYPES}] = vec4[${PLAIN_STONE_TYPES}](\n  ${
   PLAIN_STONES.map(t => `vec4(${t.map(glslFloat).join(',')})`).join(',\n  ')});`;
 
+// How much of the table a Colour paving shows: 1 is the full spread above.
+// Saul found that too strong (2026-12-14); half keeps each stone its own
+// while the paving reads calmer.
+export const PLAIN_STONE_STRENGTH = .5;
+
 export function enablePlainStones(material) {
-  // Set per surface in setSurface (realistic-app.js): 1 for Colour finishes, 0 otherwise.
+  // Set per surface in setSurface (realistic-app.js): PLAIN_STONE_STRENGTH for Colour finishes, 0 otherwise.
   const strength = material.userData.plainStoneStrength = {value: 0};
   const compile = material.onBeforeCompile;
   const cacheKey = material.customProgramCacheKey();

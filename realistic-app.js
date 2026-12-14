@@ -32,7 +32,7 @@ import { GARDEN_COLORS } from './garden-profile.js';
 import { createGardenInstances, isGardenOpening } from './garden.js';
 import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, JOINT_FILL_LEVEL } from './paving-joints.js';
 import { enableJointShade } from './joint-shade.js';
-import { enablePlainStones } from './plain-stone.js';
+import { enablePlainStones, PLAIN_STONE_STRENGTH } from './plain-stone.js';
 import { createStillFrame, STILL_OFFSETS } from './still-frame.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -515,7 +515,7 @@ function setSurface(material, id) {
   if(material.userData.standardToneEnabled)material.userData.standardToneEnabled.value=standard?.endsWith('-abrasive')?1:0;
   material.userData.colourmixAtlasUniform ||= {value:0};material.userData.colourmixAtlasUniform.value=amberVariation(id)?2:usesPhotoAtlas(id)?1:0;
   if(material.userData.plainPhotoUniform)material.userData.plainPhotoUniform.value=plainPhotoVariation(id)?1:0;
-  if(material.userData.plainStoneStrength)material.userData.plainStoneStrength.value=plainPhotoVariation(id)?1:0;
+  if(material.userData.plainStoneStrength)material.userData.plainStoneStrength.value=plainPhotoVariation(id)?PLAIN_STONE_STRENGTH:0;
   material.color.set('#ffffff');
   material.map = textures.get(key||standard||id);
   material.normalMap = surfaceNormals.get(key||id) || null;
