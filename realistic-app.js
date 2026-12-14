@@ -32,6 +32,7 @@ import { GARDEN_COLORS } from './garden-profile.js';
 import { createGardenInstances, isGardenOpening } from './garden.js';
 import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, JOINT_FILL_LEVEL } from './paving-joints.js';
 import { enableJointShade } from './joint-shade.js';
+import { enablePlainStones } from './plain-stone.js';
 import { createStillFrame, STILL_OFFSETS } from './still-frame.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -514,6 +515,7 @@ function setSurface(material, id) {
   if(material.userData.standardToneEnabled)material.userData.standardToneEnabled.value=standard?.endsWith('-abrasive')?1:0;
   material.userData.colourmixAtlasUniform ||= {value:0};material.userData.colourmixAtlasUniform.value=amberVariation(id)?2:usesPhotoAtlas(id)?1:0;
   if(material.userData.plainPhotoUniform)material.userData.plainPhotoUniform.value=plainPhotoVariation(id)?1:0;
+  if(material.userData.plainStoneStrength)material.userData.plainStoneStrength.value=plainPhotoVariation(id)?1:0;
   material.color.set('#ffffff');
   material.map = textures.get(key||standard||id);
   material.normalMap = surfaceNormals.get(key||id) || null;
@@ -806,7 +808,7 @@ function pavingMaterial(id){
   if(id===state.main)return mainMaterial;
   if(!extraPavingMaterials.has(id)){
     const material=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});
-    enableTactileUV(material);enableStandardTone(material);grainControls.set(material,enableColourmixGrain(material));
+    enableTactileUV(material);enableStandardTone(material);grainControls.set(material,enableColourmixGrain(material));enablePlainStones(material);
     enableGarageDaylight(material,garageLight,'paver');enableJointShade(material);
     material.userData.standardToneFloor.value=state.camera==='overhead'?.78:0;
     extraPavingMaterials.set(id,material);setSurface(material,id);
@@ -1173,7 +1175,7 @@ async function init() {
   productMaterial=new THREE.MeshStandardMaterial({roughness:.9,metalness:0});
   enableTactileUV(productMaterial,true);
   for(const m of [mainMaterial,borderMaterial,productMaterial])grainControls.set(m,enableColourmixGrain(m));
-  enableGarageDaylight(mainMaterial,garageLight,'paver');enableJointShade(mainMaterial);
+  enablePlainStones(mainMaterial);enableGarageDaylight(mainMaterial,garageLight,'paver');enableJointShade(mainMaterial);
   enableGarageDaylight(borderMaterial,garageLight,'kerb');
   setSurface(mainMaterial,state.main);setSurface(borderMaterial,state.border);setSurface(productMaterial,state[state.zone]);
   await createPaving(true,await pavingReady);
