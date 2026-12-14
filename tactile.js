@@ -129,6 +129,8 @@ export function enableTactileUV(material, preview=false){
           tactileUV=vec2((-tactilePoint.x*normal.z+tactilePoint.y*normal.x)/max(length(normal.xz),0.000001),(instanceMatrix*vec4(position,1.0)).y)+vec2(tactileTile.z*3.137,mod(tactileTile.z*7.719,1.0)*3.913);
         }
         if(plainPhotoEnabled>.5) tactileUV=plainPhotoUV(tactileUV,tactileTile.z,tactileTile.z+colourmixPiece*.38196601125);
+        // plain-stone.js reads the stone type from these coordinates.
+        #define TACTILE_UV tactileUV
         #ifdef USE_MAP
           vMapUv=(mapTransform*vec3(tactileUV,1.0)).xy;
           if(colourmixAtlasEnabled>.5){

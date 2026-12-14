@@ -6,13 +6,20 @@ export const COLOURMIX_GRID=GRID;
 export const COLOURMIX_ATLAS_SIZE=ATLAS;
 const LIMIT=(CELL/2-GUTTER-.5)/TEXELS_PER_METRE;
 const fract=x=>x-Math.floor(x);
+// Every Colour stone also gets one of 63 stone types (plain-stone.js: its own
+// shade, cast, cement haze and surface grain). The type rides in the texture
+// coordinates as whole multiples of PLAIN_STONE_PERIOD metres, so whole and cut
+// stones, instanced or not, need no extra vertex data. Projected coordinates
+// stay within a few metres of the stone, so surfaces without a type read as 0.
+export const PLAIN_STONE_PERIOD=24, PLAIN_STONE_BIAS=8, PLAIN_STONE_COLUMNS=8, PLAIN_STONE_TYPES=64;
+export const plainStoneType=phase=>1+Math.floor(fract(phase*61.73+.113)*(PLAIN_STONE_TYPES-1));
 // Same metric transform for CPU-built faces and GPU instances. The existing
 // projection already rotates and offsets the photo; add independent variation
 // in scale and sampling position without changing the geometry or the hue.
 export function plainPhotoUV(u,v,seed,phase=seed){
- const scale=.93+.14*fract(phase*133.71+.39),ox=seed*3.137,oy=fract(seed*7.719)*3.913;
- return [(u-ox)*scale+ox+.22*(fract(phase*97.13+.27)-.5),
-         (v-oy)*scale+oy+.22*(fract(phase*71.57+.61)-.5)];
+ const scale=.93+.14*fract(phase*133.71+.39),ox=seed*3.137,oy=fract(seed*7.719)*3.913,type=plainStoneType(phase);
+ return [(u-ox)*scale+ox+.22*(fract(phase*97.13+.27)-.5)+PLAIN_STONE_PERIOD*(type%PLAIN_STONE_COLUMNS),
+         (v-oy)*scale+oy+.22*(fract(phase*71.57+.61)-.5)+PLAIN_STONE_PERIOD*Math.floor(type/PLAIN_STONE_COLUMNS)];
 }
 const bucket=seed=>Math.min(63,Math.floor(fract(seed)*64));
 // Amber fields share the atlas layout. Shift the sample per stone and vary
@@ -44,7 +51,9 @@ export const COLOURMIX_GLSL=`
 vec2 plainPhotoUV(vec2 uv,float seed,float phase){
  float scale=.93+.14*fract(phase*133.71+.39);
  vec2 offset=vec2(seed*3.137,fract(seed*7.719)*3.913);
- return (uv-offset)*scale+offset+.22*(fract(phase*vec2(97.13,71.57)+vec2(.27,.61))-.5);
+ float type=1.0+floor(fract(phase*61.73+.113)*${PLAIN_STONE_TYPES-1}.0);
+ return (uv-offset)*scale+offset+.22*(fract(phase*vec2(97.13,71.57)+vec2(.27,.61))-.5)
+   +${PLAIN_STONE_PERIOD}.0*vec2(mod(type,${PLAIN_STONE_COLUMNS}.0),floor(type/${PLAIN_STONE_COLUMNS}.0));
 }
 vec2 amberMetres(vec2 metres,float seed){
  float scale=.91+.18*fract(seed*133.71+.39);

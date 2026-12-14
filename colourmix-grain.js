@@ -47,6 +47,8 @@ export function enableColourmixGrain(material) {
           // from screen derivatives, so the relief needs no further texture reads.
           float photoHeight = dot(sampledDiffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
           vec2 photoSlope = photoReliefStrength * vec2(dFdx(photoHeight), dFdy(photoHeight));
+          // plain-stone.js scales the relief with each stone's grain.
+          #define PHOTO_SLOPE photoSlope
         #endif
         #if defined(USE_MAP) && defined(USE_NORMALMAP_TANGENTSPACE)
           vec3 concreteGrain = vec3(0.0);
