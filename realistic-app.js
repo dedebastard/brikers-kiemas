@@ -71,6 +71,8 @@ const STANDARD_FINISHES = Object.fromEntries(Object.entries({
  physicalSizeM:[1728/3875,1152/3875],atlas:false,lazy:true
 }]));
 const STANDARD_FINISH_KEYS = Object.keys(STANDARD_FINISHES);
+// Photo relief strength: slope per unit of photo brightness change between pixels.
+const PHOTO_RELIEF={colour:1.2,abrasive:1.8};
 function standardFinishKey(id){
  if(typeof id!=='string')return null;
  const key=id.replace(/^(dekor240-(?:comfort-)?|komo-|tetris-(?:t-)?|daile-|osaka-|brikers-|polygon-|mitava-|garden-|tactile-)/,'');
@@ -515,16 +517,19 @@ function setSurface(material, id) {
   material.color.set('#ffffff');
   material.map = textures.get(key||standard||id);
   material.normalMap = surfaceNormals.get(key||id) || null;
-  // In a paver photo the light grains are the exposed aggregate. Used as relief, the
-  // low sun picks them out up close; mip levels flatten it with distance. Marble and
-  // pearl veins are colour, not relief, so those keep the fine grain only.
+  // In a paver photo the light grains are the exposed aggregate. The photo relief in
+  // colourmix-grain.js turns them into relief from the colour sample itself; the low
+  // sun picks them out up close and mip levels flatten them with distance. Marble and
+  // pearl veins are colour, not relief. Photo atlases bring their own normal maps.
+  // (three.js ignores a bumpMap next to a normal map, so no surface uses one.)
   const veined=id.includes('signature-')||id.startsWith('ia-')&&/marble|pearl/.test(id);
-  const photoRelief=!!material.map&&!veined;
-  material.bumpMap = key||id===VENERA_SURFACE.id ? null : photoRelief ? material.map : concreteGrain;
-  material.bumpScale = veined ? .00012 : id.includes('abrasive') ? .0015 : photoRelief ? .0005 : .000018;
-  material.roughness = usesPhotoAtlas(id)?.95:(id.includes('signature-')||id.startsWith('ia-')&&/marble|pearl/.test(id)) ? .92 : id.includes('abrasive') ? .96 : .86;
+  const photoRelief=!!material.map&&!veined&&!material.normalMap;
+  material.bumpMap=null;
+  if(material.userData.photoRelief)material.userData.photoRelief.value=!photoRelief?0:id.includes('abrasive')?PHOTO_RELIEF.abrasive:PHOTO_RELIEF.colour;
+  material.roughness = usesPhotoAtlas(id)?.95:veined ? .92 : id.includes('abrasive') ? .96 : .86;
+  // The fine noise normal map only stands in where no photo relief is drawn.
+  if(!material.normalMap&&realismNormal&&!photoRelief){material.normalMap=realismNormal;material.normalScale.set(.55,.55);}
   if(shaderInputs[0]!==!!material.map||shaderInputs[1]!==!!material.normalMap||shaderInputs[2]!==!!material.bumpMap)material.needsUpdate=true;
-  if(!material.normalMap&&realismNormal){material.normalMap=realismNormal;material.normalScale.set(.55,.55);material.needsUpdate=true;}
   if(material.normalMap!==realismNormal)material.normalScale.set(1.25,1.25);
   if(contactMap&&material!==productMaterial)applyGroundLighting(material,contactMap,true);
 }

@@ -34,12 +34,14 @@ export function createContactMap(house){
   const map=new T.CanvasTexture(canvas);map.flipY=false;map.colorSpace=T.NoColorSpace;return map;
 }
 
+// Ground bounce: sunlight on the ground plus about a fifth more from the sky.
+const YARD_BOUNCE=1.2;
 const installed=new WeakSet();
 export function applyGroundLighting(material,contact,stone=false){
   if(installed.has(material))return;installed.add(material);
   material.userData.stoneZone=stone;
   const previous=material.onBeforeCompile, key=material.customProgramCacheKey();
-  material.customProgramCacheKey=()=>key+'-yard-contact-'+Number(stone);
+  material.customProgramCacheKey=()=>key+'-yard-contact-'+Number(stone)+(stone?'-bounce':'');
   material.onBeforeCompile=function(shader,renderer){
     previous.call(this,shader,renderer);
     shader.uniforms.yardContact={value:contact};
@@ -51,11 +53,24 @@ export function applyGroundLighting(material,contact,stone=false){
       yardXZ=(modelMatrix*yardPosition).xz;`);
     shader.fragmentShader='varying vec2 yardXZ;\nuniform sampler2D yardContact;\n'+stoneZoneGLSL+'\n'+shader.fragmentShader;
     shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      vec3 yardGroundAlbedo=diffuseColor.rgb;
       vec2 contactUV=(yardXZ+20.0)/40.0;
       if(all(greaterThan(contactUV,vec2(0))) && all(lessThan(contactUV,vec2(1))))diffuseColor.rgb*=texture2D(yardContact,contactUV).r;
       `+(stone?'diffuseColor.rgb*=1.0+.07*stoneZone(yardXZ);':''));
     if(stone)shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
-      roughnessFactor=clamp(roughnessFactor+.12*stoneZone(yardXZ),.045,1.0);`);
+      roughnessFactor=clamp(roughnessFactor+.12*stoneZone(yardXZ),.045,1.0);`).replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+      {
+        // Light bounced off the sunlit yard. Kerb sides and bevels turned away from the
+        // sun see the ground as well as the sky; with sky light alone they went navy.
+        // The neighbouring stones are taken as the ground (before the contact shading
+        // near walls and kerbs), so dark finishes stay dark.
+        vec3 yardUp=normalize(viewMatrix[1].xyz);
+        float yardGroundView=.5-.5*dot(normal,yardUp);
+        vec3 yardSunOnGround=directionalLights[0].color*saturate(dot(directionalLights[0].direction,yardUp));
+        reflectedLight.indirectDiffuse+=yardGroundView*${YARD_BOUNCE.toFixed(3)}*yardSunOnGround*yardGroundAlbedo*BRDF_Lambert(material.diffuseColor);
+      }
+      #endif`);
   };
   material.needsUpdate=true;
 }
