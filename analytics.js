@@ -116,7 +116,7 @@ export function createAnalytics({ bridge }) {
     bar.className = 'consent-bar';
     bar.setAttribute('role', 'dialog');
     bar.setAttribute('aria-label', 'Analitikos slapukai');
-    bar.innerHTML = '<p>Ar leidžiate naudoti analitikos slapukus? Jie padeda suprasti, kurie gaminiai ir spalvos domina lankytojus. Asmens duomenų nerenkame.</p>'
+    bar.innerHTML = '<p>Ar leidžiate naudoti analitikos slapukus? Jie padeda suprasti, kurie gaminiai ir spalvos domina lankytojus. Duomenys naudojami tik lankomumo statistikai, reklamai – ne.</p>'
       + '<div class="consent-actions"><button type="button" data-consent="deny">Nesutinku</button><button type="button" class="primary" data-consent="grant">Leisti</button></div>';
     bar.addEventListener('click', event => {
       const choice = event.target.closest('[data-consent]')?.dataset.consent;
