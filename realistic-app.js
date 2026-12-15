@@ -37,7 +37,8 @@ import { createGardenInstances, isGardenOpening } from './garden.js';
 import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, JOINT_FILL_LEVEL } from './paving-joints.js';
 import { enableJointShade } from './joint-shade.js';
 import { enablePlainStones, PLAIN_STONE_STRENGTH } from './plain-stone.js';
-import { createStillFrame, STILL_OFFSETS } from './still-frame.js';
+import { createStillFrame, STILL_OFFSETS, halton } from './still-frame.js';
+import { BEAUTY, createBeautySky, createAccumulator, skyDirection } from './beauty-render.js';
 import { installStudioServices } from './studio-services.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -308,7 +309,7 @@ let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
 let composer, ssaoPass, lensPass, concreteGrain, yardLight=null;
 const skyOcclusion=createSkyOcclusion(),houseLight=createHouseLight();
-let stillFrame=null, nextStillFrame=0;
+let stillFrame=null, nextStillFrame=0, beautySky=null, beautyAccum=null, beauty=null;
 const stillSize=new THREE.Vector2();
 let pavingBuilder,pavingRevision=0,landscapeModel,shadowFraming,sceneReady=false,pavingLoading=false;
 const textures = new Map();
@@ -1117,7 +1118,7 @@ function renderPreview(sample=0){
   if(sample){
     const [x,y]=STILL_OFFSETS[sample],size=renderer.getDrawingBufferSize(stillSize);
     camera.setViewOffset(size.x,size.y,x,y,size.x,size.y);ssaoPass.hold=lensPass.hold=true;
-  }else skyOcclusion.cover(yardScene,testHouse.root);
+  }else{skyOcclusion.cover(yardScene,testHouse.root);beautySky.cover(yardScene);}
   composer.render();
   if(sample){camera.clearViewOffset();ssaoPass.hold=lensPass.hold=false;}
   stillFrame.add(composer.readBuffer,sample);stillFrame.show();
@@ -1157,7 +1158,98 @@ function renderScene(){
   stillFrame.show();
 }
 
+// "Gražus vaizdas" (beauty-render.js): the view as it stands, averaged over many frames,
+// each with its own sub-pixel shift, point of the sun's disc and two sky directions.
+// Any change of the view (requestRender) ends it and the usual picture returns.
+const beautyLimits={seconds:BEAUTY.seconds,min:BEAUTY.minSamples,max:BEAUTY.maxSamples};
+const beautyDirections=[new THREE.Vector3(),new THREE.Vector3()],beautySun=new THREE.Vector3();
+function startBeauty(){
+  if(!composer||!sceneReady||pavingLoading||beauty)return;
+  if(animation){camera.position.copy(animation.to);controls.target.copy(animation.targetTo);animation=null;controls.update();}
+  // The usual still frames stop; this picture takes over the canvas.
+  nextStillFrame=stillFrameCount();
+  beautyAccum??=createAccumulator(renderer);
+  const target=shadowLight.target.position,offset=shadowLight.position.clone().sub(target);
+  const distance=offset.length(),dir=offset.normalize();
+  const side=new THREE.Vector3().crossVectors(dir,new THREE.Vector3(0,1,0)).normalize(),up=new THREE.Vector3().crossVectors(side,dir);
+  beauty={sample:0,total:0,shown:false,done:false,frame:0,measured:0,
+    saved:{sun:shadowLight.position.clone(),sky:skyOcclusion.uniforms.skyStrength.value,house:houseLight.uniforms.houseSkyStrength.value},
+    sun:{dir,distance,side,up}};
+  // The sky directions replace both baked sky maps; the sun's disc replaces most of the
+  // soft-shadow filter.
+  skyOcclusion.uniforms.skyStrength.value=0;houseLight.uniforms.houseSkyStrength.value=0;
+  beautySky.uniforms.beautyOn.value=1;
+  fitSunPenumbra(shadowLight,SUN_ANGULAR_RADIUS*.35);
+  lensPass.enabled=false;
+  updateBeautyButton();
+  beauty.frame=requestAnimationFrame(beautyFrame);
+}
+function beautySample(index){
+  const size=renderer.getDrawingBufferSize(stillSize),{dir,distance,side,up}=beauty.sun;
+  camera.setViewOffset(size.x,size.y,halton(index+1,2)-.5,halton(index+1,3)-.5,size.x,size.y);
+  // A point of the sun's disc, spread evenly over the frames.
+  const radius=SUN_ANGULAR_RADIUS*Math.sqrt(halton(index+1,5)),angle=2*Math.PI*halton(index+1,7);
+  beautySun.copy(dir).addScaledVector(side,radius*Math.cos(angle)).addScaledVector(up,radius*Math.sin(angle)).normalize();
+  beautySky.render(renderer,yardScene,[skyDirection(2*index,beautyDirections[0]),skyDirection(2*index+1,beautyDirections[1])],[paving]);
+  shadowLight.position.copy(shadowLight.target.position).addScaledVector(beautySun,distance);
+  shadowLight.shadow.needsUpdate=true;
+  camera.updateMatrixWorld();
+  beautySky.uniforms.beautyViewInverse.value.copy(camera.matrixWorld);
+  ssaoPass.hold=index>0;
+  composer.render();
+  beautyAccum.add(composer.readBuffer,index);
+}
+function showBeauty(){
+  lensPass.renderToScreen=true;lensPass.hold=false;
+  lensPass.render(renderer,null,beautyAccum.target);
+  lensPass.renderToScreen=false;
+}
+function beautyFrame(){
+  if(!beauty||beauty.done)return;
+  try{beautySample(beauty.sample++);}
+  catch(error){console.warn('Gražus vaizdas:',error);endBeauty();requestRender();toast('Nepavyko paruošti gražaus vaizdo.');return;}
+  // Frames are counted for a few seconds of this device's own speed.
+  if(beauty.sample===2)beauty.measured=performance.now();
+  if(beauty.sample===6){
+    const each=(performance.now()-beauty.measured)/4;
+    beauty.total=Math.max(beautyLimits.min,Math.min(beautyLimits.max,Math.round(beautyLimits.seconds*1000/Math.max(1,each))));
+  }
+  if(beauty.sample>=Math.min(BEAUTY.firstShown,beauty.total||Infinity)){showBeauty();beauty.shown=true;}
+  canvas.dataset.beautyFrames=beauty.sample;
+  if(beauty.total&&beauty.sample>=beauty.total){
+    restoreAfterBeauty();beauty.done=true;canvas.dataset.beautyDone='1';
+    updateBeautyButton();toast('Gražus vaizdas paruoštas. Jį galite atsisiųsti.');
+    return;
+  }
+  updateBeautyButton();
+  beauty.frame=requestAnimationFrame(beautyFrame);
+}
+function restoreAfterBeauty(){
+  cancelAnimationFrame(beauty.frame);
+  camera.clearViewOffset();
+  shadowLight.position.copy(beauty.saved.sun);
+  fitSunPenumbra(shadowLight,SUN_ANGULAR_RADIUS);
+  skyOcclusion.uniforms.skyStrength.value=beauty.saved.sky;houseLight.uniforms.houseSkyStrength.value=beauty.saved.house;
+  beautySky.uniforms.beautyOn.value=0;
+  lensPass.enabled=true;ssaoPass.hold=false;ssaoPass.invalid=true;
+}
+function endBeauty(){
+  if(!beauty)return;
+  if(!beauty.done)restoreAfterBeauty();
+  beauty=null;delete canvas.dataset.beautyFrames;delete canvas.dataset.beautyDone;
+  updateBeautyButton();
+}
+function updateBeautyButton(){
+  const button=$('#beauty-render');if(!button)return;
+  const running=!!beauty&&!beauty.done,share=running?Math.min(1,beauty.sample/(beauty.total||beautyLimits.max)):0;
+  button.classList.toggle('running',running);button.classList.toggle('done',!!beauty?.done);
+  button.style.setProperty('--progress',`${Math.round(share*100)}%`);
+  button.setAttribute('aria-pressed',beauty?.done?'true':'false');
+  $('#beauty-label').textContent=running?`Ruošiama ${Math.round(share*100)} %`:'Gražus vaizdas';
+}
+
 function requestRender() {
+  if(beauty)endBeauty();
   nextStillFrame=0;
   if(frameRequested || !renderer) return;
   frameRequested=true;requestAnimationFrame(renderFrame);
@@ -1241,10 +1333,14 @@ function installInteraction() {
     try {if(document.fullscreenElement)await document.exitFullscreen();else await $('.viewer-wrap').requestFullscreen();}
     catch {toast('Ši naršyklė nepalaiko viso ekrano režimo.');}
   });
+  // A second press (while drawing or after) returns to the usual view.
+  $('#beauty-render').addEventListener('click',()=>{if(beauty)requestRender();else startBeauty();});
   $('#download-image').addEventListener('click',()=>{
-    renderScene();
+    // A finished (or well started) beauty picture is saved as it is; otherwise the usual one.
+    const pretty=!!beauty?.shown;
+    if(pretty)showBeauty();else{if(beauty)endBeauty();renderScene();}
     canvas.toBlob(blob=>{if(!blob){toast('Nepavyko paruošti vaizdo.');return;}
-      const link=document.createElement('a');link.download=`brikers-${state.product}-${state.main}-${state.border}.png`;link.href=URL.createObjectURL(blob);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);toast('Vaizdas paruoštas atsisiųsti.');
+      const link=document.createElement('a');link.download=`brikers-${state.product}-${state.main}-${state.border}${pretty?'-grazus':''}.png`;link.href=URL.createObjectURL(blob);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);toast('Vaizdas paruoštas atsisiųsti.');
     },'image/png');
   });
   $('#save-config').addEventListener('click',()=>{
@@ -1284,6 +1380,7 @@ async function init() {
   renderer.setPixelRatio(scenePixelRatio(view.clientWidth,view.clientHeight,devicePixelRatio,{compact:mobileControls.compact}));renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  beautySky=createBeautySky({compact:mobileControls.compact});
   yardScene=new THREE.Scene();yardScene.background=new THREE.Color('#dce5e4');yardScene.fog=null;
   concreteGrain=createConcreteGrain();realismNormal=makeMineralNormal();
   garageLight=createGarageDaylight();

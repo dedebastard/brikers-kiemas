@@ -25,6 +25,8 @@
   .viewer-toolbar{top:10px;left:var(--mobile-inline);right:var(--mobile-inline);justify-content:flex-end}
   .interaction-hint,.selection-card,.scene-hotspot{display:none!important}
   .icon-button{width:38px;height:38px}
+  .beauty-button{height:38px;padding:0 11px}
+  .beauty-button:not(.running) .beauty-label{display:none}
   .paving-busy{top:12px;left:var(--mobile-inline);transform:none}
   .viewer-controls{position:static;grid-row:2;display:block;pointer-events:auto}
   .camera-views{
