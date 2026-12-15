@@ -133,3 +133,73 @@ export async function loadSkyBackdrop(url){
   texture.generateMipmaps=false;texture.minFilter=T.LinearFilter;
   return texture;
 }
+
+// Sky irradiance on level ground (linear RGB) from an equirectangular half-float environment.
+export function skyIrradiance(texture){
+  const {data,width,height}=texture.image,decode=T.DataUtils.fromHalfFloat,sum=[0,0,0];
+  const dA=(Math.PI/height)*(2*Math.PI/width);
+  for(let row=0;row<height/2;row++){
+    const theta=(row+.5)/height*Math.PI,weight=Math.sin(theta)*Math.cos(theta)*dA;
+    for(let x=0;x<width;x++){const i=(row*width+x)*4;for(let c=0;c<3;c++)sum[c]+=decode(data[i+c])*weight;}
+  }
+  return new T.Color(...sum);
+}
+
+// The photographed environment's lower half is a distant meadow in its own light. Walls,
+// doors and window reveals beside the yard see the sunlit paving there instead: a
+// traced view showed shaded reveals warm grey and the metal garage door mid grey,
+// while with the meadow they went teal and black. This copy of the environment holds
+// the light the sunlit yard sends back (irradiance × albedo / π) below the horizon,
+// blending into the photographed horizon over the last few degrees.
+export function createYardEnvironment(environment,{sun,sunElevation,skyScale,albedo}){
+  const {data,width,height}=environment.image;
+  const decode=T.DataUtils.fromHalfFloat,encode=T.DataUtils.toHalfFloat,out=data.slice();
+  const ground=sun.color.clone().multiplyScalar(sun.intensity*Math.sin(sunElevation))
+    .add(skyIrradiance(environment).multiplyScalar(skyScale))
+    .multiply(albedo).multiplyScalar(1/Math.PI/skyScale);
+  const rgb=[ground.r,ground.g,ground.b],blendDepth=T.MathUtils.degToRad(8);
+  for(let row=Math.floor(height/2);row<height;row++){
+    const below=((row+.5)/height-.5)*Math.PI,w=T.MathUtils.smoothstep(below,0,blendDepth);
+    if(!w)continue;
+    for(let x=0;x<width;x++){
+      const i=(row*width+x)*4;
+      for(let c=0;c<3;c++)out[i+c]=encode(decode(data[i+c])*(1-w)+rgb[c]*w);
+    }
+  }
+  const texture=new T.DataTexture(out,width,height,T.RGBAFormat,T.HalfFloatType);
+  texture.mapping=environment.mapping;texture.colorSpace=environment.colorSpace;
+  texture.minFilter=texture.magFilter=T.LinearFilter;texture.generateMipmaps=false;texture.flipY=environment.flipY;
+  texture.needsUpdate=true;
+  return texture;
+}
+
+// House surfaces (not window interiors) take the yard environment. Set explicitly, the
+// map ignores scene.environmentIntensity and rotation, so both are copied.
+export function lightHouseFromYard(root,scene,environment){
+  root.traverse(object=>{
+    if(!object.isMesh)return;
+    for(const material of Array.isArray(object.material)?object.material:[object.material]){
+      if(!material?.isMeshStandardMaterial||material.userData.interior)continue;
+      material.envMap=environment;material.envMapIntensity=scene.environmentIntensity;
+      material.envMapRotation.copy(scene.environmentRotation);material.needsUpdate=true;
+    }
+  });
+}
+
+// Mean linear albedo of the yard the walls look down on: mostly the chosen paving (its
+// photo's mean colour), partly lawn.
+const albedos=new WeakMap();
+const srgbToLinear=v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4);
+const LAWN_ALBEDO=new T.Color(.05,.07,.025),PAVING_SHARE=.72;
+export function yardAlbedo(texture){
+  if(!albedos.has(texture)){
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=16;
+    const context=canvas.getContext('2d',{willReadFrequently:true});
+    context.drawImage(texture.image,0,0,16,16);
+    const pixels=context.getImageData(0,0,16,16).data,sum=[0,0,0];
+    for(let i=0;i<pixels.length;i+=4)for(let c=0;c<3;c++)sum[c]+=srgbToLinear(pixels[i+c]/255);
+    const mean=new T.Color(sum[0]/256,sum[1]/256,sum[2]/256);
+    albedos.set(texture,mean.multiplyScalar(PAVING_SHARE).add(LAWN_ALBEDO.clone().multiplyScalar(1-PAVING_SHARE)));
+  }
+  return albedos.get(texture).clone();
+}

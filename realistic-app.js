@@ -3,7 +3,9 @@ import {createMeadow,createGarden,createLawn,enableLawnGround} from './planting.
 import {createContactMap,applyGroundLighting} from './surface-light.js';
 import {PreviewAO} from './preview-ao.js';
 import {afternoonSky} from './afternoon-sky.js';
-import {installSoftSunShadows,fitSunPenumbra,separateSunFromSky,dimInteriors,loadSkyBackdrop,BACKDROP_SCALE} from './realistic-light.js';
+import {installSoftSunShadows,fitSunPenumbra,separateSunFromSky,dimInteriors,loadSkyBackdrop,BACKDROP_SCALE,createYardEnvironment,lightHouseFromYard,yardAlbedo} from './realistic-light.js';
+import {LensPass} from './lens.js';
+import {createSkyOcclusion} from './sky-occlusion.js';
 import {makeMineralNormal,tuneRealHouse} from './realistic-geometry.js';
 import { installMobileControls } from './mobile-controls.js';
 import { installProductPicker, PRODUCT_CATEGORIES } from './product-picker.js';
@@ -26,7 +28,6 @@ import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ContactAOPass, hdrSamples } from './contact-ao.js';
-import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { TACTILE_COLORS, TACTILE_PROFILE } from './tactile-profile.js';
 import { createTactileRelief, enableTactileUV } from './tactile.js';
 import { GARDEN_COLORS } from './garden-profile.js';
@@ -297,7 +298,8 @@ let testHouse,realismNormal,meadow,contactMap;
 let renderer, controls, camera, yardScene, catalogue, colorRecords;
 let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
-let composer, ssaoPass, concreteGrain;
+let composer, ssaoPass, lensPass, concreteGrain, yardLight=null;
+const skyOcclusion=createSkyOcclusion();
 let stillFrame=null, nextStillFrame=0;
 const stillSize=new THREE.Vector2();
 let pavingBuilder,pavingRevision=0,landscapeModel,shadowFraming,sceneReady=false,pavingLoading=false;
@@ -605,6 +607,20 @@ function setSurface(material, id) {
   if(shaderInputs[0]!==!!material.map||shaderInputs[1]!==!!material.normalMap||shaderInputs[2]!==!!material.bumpMap)material.needsUpdate=true;
   if(material.normalMap!==realismNormal)material.normalScale.set(1.25,1.25);
   if(contactMap&&material!==productMaterial)applyGroundLighting(material,contactMap,true);
+  if(material===mainMaterial)updateYardLight();
+}
+
+// The house sees the chosen paving below the horizon: lighter paving lights the walls more.
+function updateYardLight(){
+  if(!yardLight||!mainMaterial?.map?.image)return;
+  const albedo=yardAlbedo(mainMaterial.map);
+  if(yardLight.albedo&&Math.abs(albedo.r-yardLight.albedo.r)+Math.abs(albedo.g-yardLight.albedo.g)+Math.abs(albedo.b-yardLight.albedo.b)<.006)return;
+  const previous=yardLight.texture;
+  yardLight.albedo=albedo;
+  yardLight.texture=createYardEnvironment(yardLight.source,{sun:yardLight.sun,sunElevation:yardLight.sunElevation,skyScale:yardScene.environmentIntensity,albedo});
+  lightHouseFromYard(testHouse.root,yardScene,yardLight.texture);
+  previous?.dispose();
+  requestRender();
 }
 
 function prepareConcreteDetail(){
@@ -1068,7 +1084,8 @@ function setupDetailedRendering(){
   composer=new EffectComposer(renderer,target);
   composer.addPass(new RenderPass(yardScene,camera));
   ssaoPass=new PreviewAO(yardScene,camera);
-  composer.addPass(ssaoPass);composer.addPass(new OutputPass());
+  lensPass=new LensPass();
+  composer.addPass(ssaoPass);composer.addPass(lensPass);
   composer.setSize(view.clientWidth,view.clientHeight);
   composer.setPixelRatio(renderer.getPixelRatio());
   composer.renderToScreen=false;stillFrame=createStillFrame(renderer);
@@ -1082,10 +1099,10 @@ function renderPreview(sample=0){
   ssaoPass.detail=isCloseView();ssaoPass.overhead=state.camera==='overhead';
   if(sample){
     const [x,y]=STILL_OFFSETS[sample],size=renderer.getDrawingBufferSize(stillSize);
-    camera.setViewOffset(size.x,size.y,x,y,size.x,size.y);ssaoPass.hold=true;
-  }
+    camera.setViewOffset(size.x,size.y,x,y,size.x,size.y);ssaoPass.hold=lensPass.hold=true;
+  }else skyOcclusion.cover(yardScene,testHouse.root);
   composer.render();
-  if(sample){camera.clearViewOffset();ssaoPass.hold=false;}
+  if(sample){camera.clearViewOffset();ssaoPass.hold=lensPass.hold=false;}
   stillFrame.add(composer.readBuffer,sample);stillFrame.show();
 }
 function updateGarageView(){
@@ -1293,6 +1310,7 @@ async function init() {
   // through the shadow-casting light, and window interiors get little sky light.
   separateSunFromSky(yardScene,sun,outdoorHDR);
   dimInteriors(testHouse.root,yardScene);
+  yardLight={sun,sunElevation,source:yardScene.environment,albedo:null,texture:null};
   mainMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});
   borderMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});
   enableTactileUV(mainMaterial);enableStandardTone(mainMaterial);enableTactileUV(borderMaterial);
@@ -1310,6 +1328,8 @@ async function init() {
   buildPalette();installInteraction();resize();
   productPicker.enableSelection();
   $('#loading').classList.add('done');requestRender();warmCommonSurfaces();
+  // Sky light near the house is baked once the first image is on screen.
+  setTimeout(()=>{try{skyOcclusion.bake(renderer,testHouse.root);requestRender();}catch(error){console.warn('Dangaus šešėliavimas:',error);}},60);
   try{studioServices?.ready();}catch(error){console.error(error);}
 }
 
