@@ -69,7 +69,7 @@ function standardFinishKey(id){
 const YELLOW_PHOTO={texture:'plain-photo-yellow.webp',swatchFile:'plain-photo-yellow-swatch.webp',physicalSizeM:[1728/3875,1152/3875],lazy:true};
 function plainPhotoVariation(id){
  const key=standardFinishKey(id);
- return id==='tactile-yellow'||id==='yellow'||(!!key&&!key.endsWith('-abrasive'));
+ return id==='tactile-yellow'||id==='yellow'||isRetro(id)||(!!key&&!key.endsWith('-abrasive'));
 }
 function standardColorId(product,key){return product.colors?.find(id=>standardFinishKey(id)===key)||key;}
 function sharedStandardFinishRecord(c){const key=standardFinishKey(c.id);return key?{...c,...STANDARD_FINISHES[key]}:c;}
@@ -157,7 +157,13 @@ const SHARED_LINE_COLORS = [
  {id:'signature-white-pearl',name:'White Pearl',surface:'Signature',texture:'daile-signature-white-pearl.webp',swatchFile:'daile-signature-white-pearl-swatch.webp',physicalSizeM:[.490,.210],lazy:true},
  {id:'signature-black-marble',name:'Black Marble',surface:'Signature',texture:'daile-signature-black-marble.webp',swatchFile:'daile-signature-black-marble-swatch.webp',physicalSizeM:[.490,.210],lazy:true}
 ].map(sharedColourmixRecord);
-const colorIds = [VENERA_SURFACE.id,...SHARED_LINE_COLORS.map(c=>c.id),...POLYGON_COLORS.map(c=>c.id),...SOHO_COLORS.map(c=>c.id),...OSAKA_COLORS.map(c=>c.id),...BRIKERS_COLORS.map(c=>c.id),...DAILE_COLORS.map(c=>c.id),...DEKOR240_COMFORT_COLORS.map(c=>c.id),...DEKOR240_COLORS.map(c=>c.id),...KOMO_COLORS.map(c=>c.id),...TETRIS_T_COLORS.map(c=>c.id),...TETRIS_COLORS.map(c=>c.id),...MITAVA_COLORS.map(c=>c.id),...STANDARD_FINISH_KEYS,'silver','moon','signature-white-marble','signature-black-pearl','signature-quartz','barons-white-mix','tactile-yellow','tactile-white','tactile-black','garden-grey','garden-black','quadro-grey','quadro-black',...IA_COLORS.map(c=>c.id),...QUADRO8_COLORS.map(c=>c.id)];
+// Retro: worn pavers with broken corners (Saul's photos, 2026-12-15). Choosing one also
+// lays chipped, battered stones (retro-stone.js) for the products that have the line.
+const RETRO_SIZES={'retro-grey':[0.5226,0.3484],'retro-red':[0.5226,0.3484],'retro-brown':[0.5254,0.3503],'retro-black':[0.5084,0.3389],'retro-mercury':[0.5088,0.3392]};
+const RETRO_COLORS = [['grey','Retro Grey'],['red','Retro Red'],['brown','Retro Brown'],['black','Retro Black'],['mercury','Retro Mercury']]
+ .map(([key,name])=>{const id='retro-'+key;return {id,name,surface:'Retro',texture:id+'.webp',swatchFile:id+'-swatch.webp',physicalSizeM:RETRO_SIZES[id],lazy:true};});
+function isRetro(id){return typeof id==='string'&&id.startsWith('retro-');}
+const colorIds = [VENERA_SURFACE.id,...SHARED_LINE_COLORS.map(c=>c.id),...RETRO_COLORS.map(c=>c.id),...POLYGON_COLORS.map(c=>c.id),...SOHO_COLORS.map(c=>c.id),...OSAKA_COLORS.map(c=>c.id),...BRIKERS_COLORS.map(c=>c.id),...DAILE_COLORS.map(c=>c.id),...DEKOR240_COMFORT_COLORS.map(c=>c.id),...DEKOR240_COLORS.map(c=>c.id),...KOMO_COLORS.map(c=>c.id),...TETRIS_T_COLORS.map(c=>c.id),...TETRIS_COLORS.map(c=>c.id),...MITAVA_COLORS.map(c=>c.id),...STANDARD_FINISH_KEYS,'silver','moon','signature-white-marble','signature-black-pearl','signature-quartz','barons-white-mix','tactile-yellow','tactile-white','tactile-black','garden-grey','garden-black','quadro-grey','quadro-black',...IA_COLORS.map(c=>c.id),...QUADRO8_COLORS.map(c=>c.id)];
 // Keep old saved choices and shared links usable when a catalogue model retires.
 const productRedirects={
   urban6:'urban6ModernModel',tile8:'tile7',tile8PlusClassic:'tile7PlusClassic',
@@ -207,7 +213,7 @@ function normalizeProductColors(){
   const product=PRODUCTS[state.product];
   if(product.colors&&!isPavingColorAllowed(state.main,product)){
     // Same colour, else the same hue in the Color line (Black Abrasive -> Black).
-    const wanted=lineColourKey(state.main),hue=wanted?.replace(/-abrasive$/,'');
+    const wanted=lineColourKey(state.main),hue=wanted?.replace(/-abrasive$/,'').replace(/^retro-/,'');
     const match=product.colors.find(id=>lineColourKey(id)===wanted)||product.colors.find(id=>lineColourKey(id)===hue);
     if(match)state.main=match;
   }
@@ -255,7 +261,7 @@ function normalizeProductColors(){
   const standard=standardFinishKey(state.main);
   if(standard||!isPavingColorAllowed(state.main,product))state.main=standardColorId(product,standard||'grey');
   if(!isPavingColorAllowed(state.main,product)){
-    const hue=lineColourKey(state.main)?.replace(/-abrasive$/,'');
+    const hue=lineColourKey(state.main)?.replace(/-abrasive$/,'').replace(/^retro-/,'');
     state.main=product.colors?.find(id=>lineColourKey(id)===hue)??product.colors?.[0]??'grey';
   }
   state.border=kerbColorFor(state.kerb,state.border);
