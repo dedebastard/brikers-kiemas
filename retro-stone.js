@@ -3,7 +3,7 @@
 // stones are made here, once per product, as RETRO_VARIANTS different stones: a
 // heightfield top on a 1 mm grid (rounded edges, conchoidal corner and edge chips,
 // a few dents, a slight tilt) with straight walls down to the base. meshoptimizer
-// (dist/vendor/meshopt_simplifier.js) then simplifies each stone within 0.2 mm,
+// (dist/vendor/meshopt_simplifier.js) then simplifies each stone within 0.3 mm,
 // with the same lighter levels as the other heavy stones (0.5 mm and 2 mm,
 // stone-lod.js), so a yard of Retro stones costs about as much as Urban 6 Modern.
 // The laying patterns pick a variant per stone from its seed (pattern-meshes.js).
@@ -19,7 +19,7 @@ export const RETRO_PRODUCTS={
 // How battered each variant is (0..1). Shuffled, so a stone's chips do not follow its
 // seed's tone (stone-tone.js makes higher seeds lighter).
 const SEVERITY=[.55,.12,.9,.3,.7,.2,1,.42,.08,.8,.36,.62];
-const TOP=.06,CELL=.001,DETAIL_ERROR=.0002,LOD_ERRORS=[.0005,.002];
+const TOP=.06,CELL=.001,DETAIL_ERROR=.0003,LOD_ERRORS=[.0005,.002];
 const CREASE=Math.cos(38*Math.PI/180);
 
 export function isRetroProduct(id){return Object.hasOwn(RETRO_PRODUCTS,id);}
