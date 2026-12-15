@@ -49,7 +49,8 @@ function garage({frame,w,h},concrete,root){
   const front=head?T.MathUtils.clamp(2-head.distance,0,.9):0;
   const door=front-.35;
   const rubber=new T.MeshStandardMaterial({name:'EPDM seals',color:0x202222,roughness:.94});
-  const paint=new T.MeshStandardMaterial({name:'Sectional steel',color:0x232629,roughness:.45,metalness:.3});
+  // Anthracite powder coat (about RAL 7016), satin: it reads dark grey in daylight, not black.
+  const paint=new T.MeshStandardMaterial({name:'Sectional steel',color:0x363b3f,roughness:.5,metalness:.12});
   for(const sign of [-1,1]){
     box(concrete,sign*(w/2-.022),h/2,front-.175,.044,h,.35);
     box(rubber,sign*(w/2-.054),h/2,door+.01,.027,h,.035);
