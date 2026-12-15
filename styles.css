@@ -164,7 +164,10 @@ svg{display:block}
    patterns share one row there, so the plates shrink to fit it. */
 @media(max-height:960px){.pattern-grid:has(>:nth-child(6)) .pattern-button{width:min(var(--plate),calc((100% - 5 * var(--plate-gap))/6))}.pattern-grid:has(>:nth-child(7)) .pattern-button{width:min(var(--plate),calc((100% - 6 * var(--plate-gap))/7))}}
 @media(max-height:820px){:root{--step-gap:16px;--panel-pad:18px;--plate:50px;--plate-gap:8px;--swatch:31px;--swatch-gap:6px;--line-gap:6px}.step-head{margin-bottom:10px}.product-card{padding:8px 14px 8px 8px}.product-mark{width:46px;height:46px;padding:8px 7px}.colour-layout{margin-bottom:11px}.select-wrap{margin-bottom:10px}}
+/* Five colour lines (Urban 6 with Retro, 2026-12-15): smaller swatches and no layout help, so the panel still fits. */
+@media(max-height:820px){#color-grid:has(>.colour-line:nth-child(5)){--swatch:28px;--line-gap:5px}.panel:has(#color-grid>.colour-line:nth-child(5)) .colour-layout .small-help{display:none}}
 @media(max-height:740px){:root{--step-gap:14px}.colour-layout .small-help{display:none}.panel-note{display:none}.product-select{height:36px}.select-chevron{top:10px}}
+@media(max-height:680px){#color-grid:has(>.colour-line:nth-child(5)){--swatch:26px;--line-gap:4px}}
 @media(max-height:680px){:root{--step-gap:12px;--panel-pad:16px;--plate:42px;--swatch:27px;--line-gap:5px;--topbar:52px}.step-head{margin-bottom:8px}.product-card{padding:6px 12px 6px 6px}.product-mark{width:42px;height:42px;padding:7px 6px}.product-copy strong{font-size:14.5px}.colour-layout{margin-bottom:8px}.select-wrap{margin-bottom:8px}}
 @media(min-height:940px){:root{--step-gap:30px;--panel-pad:24px;--plate:60px}.step-head{margin-bottom:14px}}
 
