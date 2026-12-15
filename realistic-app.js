@@ -4,7 +4,7 @@ import {createContactMap,applyGroundLighting} from './surface-light.js';
 import {PreviewAO} from './preview-ao.js';
 import {afternoonSky} from './afternoon-sky.js';
 import {installSoftSunShadows,fitSunPenumbra,separateSunFromSky,dimInteriors,loadSkyBackdrop,BACKDROP_SCALE,createYardEnvironment,lightHouseFromYard,yardAlbedo} from './realistic-light.js';
-import {LensPass} from './lens.js';
+import {LensPass,LENS} from './lens.js';
 import {createSkyOcclusion} from './sky-occlusion.js';
 import {makeMineralNormal,tuneRealHouse} from './realistic-geometry.js';
 import { installMobileControls } from './mobile-controls.js';
@@ -1097,6 +1097,9 @@ function stillFrameCount(){return composer?16:1;}
 function renderPreview(sample=0){
   if(!composer){renderer.render(yardScene,camera);return;}
   ssaoPass.detail=isCloseView();ssaoPass.overhead=state.camera==='overhead';
+  // Looking straight down at the paving, the lens effects stay faint so its colour reads evenly.
+  lensPass.uniforms.glow.value=state.camera==='overhead'?LENS.glow/2:LENS.glow;
+  lensPass.uniforms.vignette.value=state.camera==='overhead'?LENS.vignette*.4:LENS.vignette;
   if(sample){
     const [x,y]=STILL_OFFSETS[sample],size=renderer.getDrawingBufferSize(stillSize);
     camera.setViewOffset(size.x,size.y,x,y,size.x,size.y);ssaoPass.hold=lensPass.hold=true;
