@@ -40,6 +40,71 @@ function patch(x,z){
   return .55*Math.sin(1.9*x+.7*z+.4)*Math.sin(1.3*z-.5*x+1.7)+.45*Math.sin(3.7*x-2.9*z+2.2)*Math.sin(2.3*x+3.1*z);
 }
 
+// Dense blades shade each other: little sun or sky reaches the lower half.
+// The shadow map is far too coarse for blades, so darken the light with depth.
+// Blades are thin: sun on the far side shines through them, yellow-green.
+function bladeLight(fragmentShader){
+  return 'varying float meadowHeight;\n'+fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        float meadowThrough=saturate(-dot(geometryNormal,directLight.direction));
+        reflectedLight.directDiffuse+=meadowThrough*directLight.color*BRDF_Lambert(material.diffuseColor)*vec3(.62,.66,.30);
+      #endif
+      float meadowShade=mix(.45,1.0,smoothstep(.05,.95,meadowHeight));
+      reflectedLight.directDiffuse*=meadowShade;reflectedLight.directSpecular*=meadowShade;
+      reflectedLight.indirectDiffuse*=meadowShade;reflectedLight.indirectSpecular*=meadowShade;`);
+}
+
+// A blade is a few pixels wide: one bilinear lookup of the sun's shadow map is enough
+// for it, where the ground pays for the soft penumbra (realistic-light.js).
+function cheapBladeShadow(fragmentShader){
+  return fragmentShader.replace('#include <shadowmap_pars_fragment>',`#include <shadowmap_pars_fragment>
+    #ifdef USE_SHADOWMAP
+      float bladeShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
+        shadowCoord.xyz /= shadowCoord.w;
+        shadowCoord.z += shadowBias;
+        if ( shadowCoord.x < 0.0 || shadowCoord.x > 1.0 || shadowCoord.y < 0.0 || shadowCoord.y > 1.0 || shadowCoord.z > 1.0 ) return 1.0;
+        vec2 texel = 1.0 / shadowMapSize, p = shadowCoord.xy * shadowMapSize - 0.5, f = fract( p );
+        vec2 base = ( floor( p ) + 0.5 ) * texel;
+        float lit = mix(
+          mix( texture2DCompare( shadowMap, base, shadowCoord.z ), texture2DCompare( shadowMap, base + vec2( texel.x, 0.0 ), shadowCoord.z ), f.x ),
+          mix( texture2DCompare( shadowMap, base + vec2( 0.0, texel.y ), shadowCoord.z ), texture2DCompare( shadowMap, base + texel, shadowCoord.z ), f.x ),
+          f.y );
+        return mix( 1.0, lit, shadowIntensity );
+      }
+      #define getShadow bladeShadow
+    #endif`);
+}
+
+// Blades spread over a few centimetres and two short ones fill the lower layer,
+// so neighbouring clumps overlap and the ground shows only in small gaps.
+// The three tall blades bend; the two short ones are single triangles (11 triangles
+// a clump, a quarter fewer than five bent blades).
+const CLUMP_BASES=[[0,0],[.3,.12],[-.26,.2],[.1,-.31],[-.3,-.16]];
+// Blade colours from base to tip; a lighter base keeps a single-triangle blade as bright
+// on average as a bent one. Each clump is tinted by one of the shades, and drier where
+// the slow patches are pale.
+const MEADOW_BLADE={base:[.39,.45,.26],middle:[.83,.92,.65],tip:[1,.97,.73],spike:[.5,.58,.34]};
+const MEADOW_SHADES=[0x61753c,0x677e42,0x718544,0x89934c,0x586b38,0x9a985c],MEADOW_DRY=0xa29a5e;
+// flat: all five blades single triangles (5 triangles), for clumps only seen from afar.
+function createClump({base,middle,tip,spike:spikeBase}=MEADOW_BLADE,flat=false){
+  const blade=new T.BufferGeometry();
+  blade.setAttribute('position',new T.Float32BufferAttribute([-.037,0,0,.037,0,0,-.023,.55,.085,.023,.55,.085,.012,1,.25],3));
+  blade.setAttribute('color',new T.Float32BufferAttribute([...base,...base,...middle,...middle,...tip],3));
+  blade.setIndex([0,1,2,1,3,2,2,3,4]);blade.computeVertexNormals();
+  const spike=new T.BufferGeometry();
+  spike.setAttribute('position',new T.Float32BufferAttribute([-.037,0,0,.037,0,0,.012,1,.25],3));
+  spike.setAttribute('color',new T.Float32BufferAttribute([...spikeBase,...spikeBase,...tip],3));
+  spike.setIndex([0,1,2]);spike.computeVertexNormals();
+  const tall=flat?spike:blade;
+  const clumpParts=[tall.clone(),tall.clone().scale(.83,.86,.83).rotateY(2.14),
+    tall.clone().scale(.74,.75,.74).rotateY(4.16),
+    spike.clone().scale(.9,.5,.9).rotateY(1.05),
+    spike.clone().scale(.85,.44,.85).rotateY(3.3)];
+  clumpParts.forEach((g,i)=>{if(i)g.translate(CLUMP_BASES[i][0],0,CLUMP_BASES[i][1]);});
+  const clump=mergeGeometries(clumpParts);clumpParts.forEach(g=>g.dispose());blade.dispose();spike.dispose();
+  return clump;
+}
+
 export function createMeadow(groundTexture=null) {
   const group=new T.Group();
   // The soil runs on under the kerbs (to their centre lines), so no gap opens at the
@@ -56,10 +121,6 @@ export function createMeadow(groundTexture=null) {
   // Under tall grass the ground is old blades and thatch, not bare earth.
   const soil=new T.Mesh(soilGeometry,new T.MeshStandardMaterial({color:groundTexture?0x34422a:0x2b241d,map:groundTexture,roughness:1,side:T.DoubleSide}));
   soil.receiveShadow=true;group.add(soil);
-  const blade=new T.BufferGeometry();
-  blade.setAttribute('position',new T.Float32BufferAttribute([-.037,0,0,.037,0,0,-.023,.55,.085,.023,.55,.085,.012,1,.25],3));
-  blade.setAttribute('color',new T.Float32BufferAttribute([.39,.45,.26,.39,.45,.26,.83,.92,.65,.83,.92,.65,1,.97,.73],3));
-  blade.setIndex([0,1,2,1,3,2,2,3,4]);blade.computeVertexNormals();
   const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.88,side:T.DoubleSide});
   const time={value:0};
   material.onBeforeCompile=shader=>{
@@ -68,38 +129,12 @@ export function createMeadow(groundTexture=null) {
       meadowHeight=position.y;
       float phase=dot(instanceMatrix[3].xz,vec2(.9,.45));
       transformed.x+=.085*position.y*position.y*(sin(meadowTime*1.6+phase)-sin(phase));`);
-    // Dense blades shade each other: little sun or sky reaches the lower half.
-    // The shadow map is far too coarse for blades, so darken the light with depth.
-    // Blades are thin: sun on the far side shines through them, yellow-green.
-    shader.fragmentShader='varying float meadowHeight;\n'+shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
-      #if NUM_DIR_LIGHTS > 0
-        float meadowThrough=saturate(-dot(geometryNormal,directLight.direction));
-        reflectedLight.directDiffuse+=meadowThrough*directLight.color*BRDF_Lambert(material.diffuseColor)*vec3(.62,.66,.30);
-      #endif
-      float meadowShade=mix(.45,1.0,smoothstep(.05,.95,meadowHeight));
-      reflectedLight.directDiffuse*=meadowShade;reflectedLight.directSpecular*=meadowShade;
-      reflectedLight.indirectDiffuse*=meadowShade;reflectedLight.indirectSpecular*=meadowShade;`);
+    shader.fragmentShader=bladeLight(shader.fragmentShader);
   };
   material.customProgramCacheKey=()=>'meadow-blade-shade-through';
-  // Blades spread over a few centimetres and two short ones fill the lower layer,
-  // so neighbouring clumps overlap and the ground shows only in small gaps.
-  // The three tall blades bend; the two short ones are single triangles (11 triangles
-  // a clump, a quarter fewer than five bent blades).
-  const spike=new T.BufferGeometry();
-  spike.setAttribute('position',new T.Float32BufferAttribute([-.037,0,0,.037,0,0,.012,1,.25],3));
-  // A lighter base keeps the triangle as bright on average as a bent blade.
-  spike.setAttribute('color',new T.Float32BufferAttribute([.5,.58,.34,.5,.58,.34,1,.97,.73],3));
-  spike.setIndex([0,1,2]);spike.computeVertexNormals();
-  const bases=[[0,0],[.3,.12],[-.26,.2],[.1,-.31],[-.3,-.16]];
-  const clumpParts=[blade,blade.clone().scale(.83,.86,.83).rotateY(2.14),
-    blade.clone().scale(.74,.75,.74).rotateY(4.16),
-    spike.clone().scale(.9,.5,.9).rotateY(1.05),
-    spike.clone().scale(.85,.44,.85).rotateY(3.3)];
-  clumpParts.forEach((g,i)=>{if(i)g.translate(bases[i][0],0,bases[i][1]);});
-  const clump=mergeGeometries(clumpParts);clumpParts.forEach(g=>g.dispose());spike.dispose();
+  const clump=createClump();
   const grass=new T.InstancedMesh(clump,material,24576);
-  const obj=new T.Object3D(),color=new T.Color(),dry=new T.Color(0xa29a5e);
-  const shades=[0x61753c,0x677e42,0x718544,0x89934c,0x586b38,0x9a985c];
+  const obj=new T.Object3D(),color=new T.Color(),dry=new T.Color(MEADOW_DRY),shades=MEADOW_SHADES;
   // Same seed every time: changing the kerb only moves the blades along the edges.
   function placeBlades(kerbDepth){
     const random=generator(53721),insets=bladeInsets(kerbDepth),lines=bedLines(insets),[a,b,c,d]=bedCorners(insets);
@@ -112,7 +147,7 @@ export function createMeadow(groundTexture=null) {
       // Keep every blade of the clump out of the kerb: near an edge, step the clump inwards.
       for(const line of lines){
         let reach=.037*sx;
-        for(const [ox,oz] of bases)reach=Math.max(reach,.037*sx-((cos*sx*ox+sin*h*oz)*line.dz-(cos*h*oz-sin*sx*ox)*line.dx));
+        for(const [ox,oz] of CLUMP_BASES)reach=Math.max(reach,.037*sx-((cos*sx*ox+sin*h*oz)*line.dz-(cos*h*oz-sin*sx*ox)*line.dx));
         const inside=(x-line.x)*line.dz-(z-line.z)*line.dx;
         if(inside<reach){x+=line.dz*(reach-inside);z-=line.dx*(reach-inside);}
       }
@@ -132,6 +167,150 @@ export function createMeadow(groundTexture=null) {
   let fitted=.05;
   return {group,setTime(seconds){time.value=seconds;},
     fitKerb(kerbDepth){if(Math.abs(kerbDepth-fitted)>1e-6){fitted=kerbDepth;placeBlades(kerbDepth);}}};
+}
+
+// The lawn around the house, grown like the kerbside bed: the same clumps, colours and
+// heights. The studio has only fixed views, so clumps grow only in the zones where a view
+// can see lawn (measured from phone to ultra-wide window shapes; the paving inside a zone
+// is skipped) and as densely as the closest view needs: a view looking down steeply sees
+// between the blades, a low one sees them overlap. Past ~30 m blades are below a pixel
+// and the ground carries the lawn. views: camera positions [x,y,z] of the general view;
+// lowViews: those of the kerb view with its target [x,y,z,tx,ty,tz]. It looks along the
+// lawn in front of the house and counts only within its widest field of view.
+const LAWN_ZONES=[
+  [1,8.5,-3,1], // the notch by the garage
+  [-17,0,-2.5,1],[-17,3,1,6],[-14,3.5,6,8],[-5,3.5,8,10], // along the terrace, left of the walk
+  [11.8,17,6,12] // by the drive, close to the tall-screen view
+];
+const LAWN_GROUND=-.012;
+const LAWN_FADE=[22,32],LAWN_DETAIL=14,LAWN_TILE=2;
+export function createLawn({views,lowViews=[],exclude=()=>false,density=1}){
+  // Clumps per m2 for a full cover (the bed has 765 where views look down at ~.35);
+  // capped where a view looks down steeply from close.
+  const COVER=2200,MOST=765,FADE=LAWN_FADE;
+  // [x, y, z, horizontal direction x, z]; no direction: the view sees every way.
+  const all=[...views.map(([x,y,z])=>[x,y,z,0,0]),...lowViews.map(([x,y,z,tx,,tz])=>{
+    const length=Math.hypot(tx-x,tz-z);return [x,y,z,(tx-x)/length,(tz-z)/length];
+  })];
+  // Within ~50 degrees of the view's direction: cos >= .64.
+  const sees=(view,x,z)=>{
+    const dx=view[3],dz=view[4];if(dx===0&&dz===0)return true;
+    const ox=x-view[0],oz=z-view[2],ahead=ox*dx+oz*dz;
+    return ahead>=0&&ahead*ahead>=.4096*(ox*ox+oz*oz);
+  };
+  function need(x,z){
+    let slope=0,near=Infinity;
+    for(let i=0;i<all.length;i++){
+      if(i>=views.length&&!sees(all[i],x,z))continue;
+      const [vx,vy,vz]=all[i],flat=(x-vx)*(x-vx)+(z-vz)*(z-vz);
+      slope=Math.max(slope,(vy-LAWN_GROUND)/Math.sqrt(Math.max(flat,.25)));
+      if(i<views.length)near=Math.min(near,flat+(vy-LAWN_GROUND)*(vy-LAWN_GROUND));
+    }
+    const fade=1-T.MathUtils.smoothstep(Math.sqrt(near),FADE[0],FADE[1]);
+    return Math.min(MOST,COVER*slope)*fade*density;
+  }
+  const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.88,side:T.DoubleSide});
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float meadowHeight;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n      meadowHeight=position.y;');
+    shader.fragmentShader=bladeLight(cheapBladeShadow(shader.fragmentShader));
+  };
+  material.customProgramCacheKey=()=>'meadow-blade-shade-through:lawn';
+  // Past LAWN_DETAIL m from every view a clump is a few pixels tall: flat blades do.
+  const clumps=[createClump(),createClump(MEADOW_BLADE,true)];
+  const group=new T.Group(),random=generator(90417);
+  const color=new T.Color(),dry=new T.Color(MEADOW_DRY),shades=MEADOW_SHADES.map(hex=>new T.Color(hex));
+  // One mesh for every tile of up to LAWN_TILE m square, so a view skips the tiles it
+  // does not face.
+  const tiles=LAWN_ZONES.flatMap(([x0,x1,z0,z1])=>{
+    const nx=Math.ceil((x1-x0)/LAWN_TILE-1e-6),nz=Math.ceil((z1-z0)/LAWN_TILE-1e-6),dx=(x1-x0)/nx,dz=(z1-z0)/nz;
+    return Array.from({length:nx*nz},(_,i)=>[x0+dx*(i%nx),x0+dx*(i%nx+1),z0+dz*Math.floor(i/nx),z0+dz*(Math.floor(i/nx)+1)]);
+  });
+  for(const [x0,x1,z0,z1] of tiles){
+    // The need changes slowly across a tile: sample at its most, keep in proportion.
+    let most=0;
+    for(let i=0;i<25;i++)most=Math.max(most,need(x0+(x1-x0)*(i%5)/4,z0+(z1-z0)*Math.floor(i/5)/4));
+    most=Math.min(MOST*density,most*1.1);
+    const places=[],candidates=Math.round((x1-x0)*(z1-z0)*most);
+    for(let i=0;i<candidates;i++){
+      const x=x0+random()*(x1-x0),z=z0+random()*(z1-z0),keep=random()*most;
+      if(keep<need(x,z)&&!exclude(x,z))places.push(x,z);
+    }
+    if(!places.length)continue;
+    // Nearest clumps first: they hide the ones behind before those are shaded.
+    const count=places.length/2,keys=new Float64Array(count);
+    for(let i=0;i<count;i++){
+      const x=places[2*i],z=places[2*i+1];let key=Infinity;
+      for(let v=0;v<views.length;v++){const dx=x-views[v][0],dz=z-views[v][2];key=Math.min(key,dx*dx+dz*dz);}
+      keys[i]=key;
+    }
+    const order=new Uint32Array(count).map((_,i)=>i).sort((a,b)=>keys[a]-keys[b]);
+    let closest=Infinity;
+    for(const view of all){
+      const [vx,vy,vz]=view;
+      if(![[x0,z0],[x1,z0],[x0,z1],[x1,z1]].some(([x,z])=>sees(view,x,z)))continue;
+      const dx=Math.max(x0-vx,0,vx-x1),dz=Math.max(z0-vz,0,vz-z1);
+      closest=Math.min(closest,Math.hypot(dx,vy-LAWN_GROUND,dz));
+    }
+    const grass=new T.InstancedMesh(clumps[closest>LAWN_DETAIL?1:0],material,count);
+    const matrices=grass.instanceMatrix.array,colours=new Float32Array(3*grass.count);
+    for(let i=0;i<grass.count;i++){
+      const x=places[2*order[i]],z=places[2*order[i]+1],p=patch(x,z);
+      const h=(.047+random()*.049)*(1+.13*p),sx=h*(.9+random()*.7),angle=random()*Math.PI*2;
+      // Turned about the vertical, scaled (sx, h, h), standing on the ground.
+      const cos=Math.cos(angle),sin=Math.sin(angle),m=16*i;
+      matrices[m]=sx*cos;matrices[m+2]=-sx*sin;matrices[m+5]=h;matrices[m+8]=h*sin;matrices[m+10]=h*cos;
+      matrices[m+12]=x;matrices[m+13]=LAWN_GROUND-.002;matrices[m+14]=z;
+      color.copy(shades[Math.floor(random()*shades.length)]).multiplyScalar(.84+random()*.28);
+      color.lerp(dry,Math.max(0,-p)*.42).multiplyScalar(1+.07*p).toArray(colours,3*i);
+    }
+    grass.instanceColor=new T.InstancedBufferAttribute(colours,3);
+    grass.computeBoundingSphere();
+    // Unlike the bed, the lawn lies in the shadows of the house and garage.
+    grass.receiveShadow=true;grass.name='Lawn blades';group.add(grass);
+  }
+  group.name='Lawn';group.userData.material=material;
+  return group;
+}
+
+// The lawn's ground: lawn-turf.webp, the dense short grass the blade clumps stand in
+// (source/prepare-lawn-turf.py). Where clumps grow it is the dim layer between them, so
+// the lit blades carry the colour; past them it is the whole lawn, lighter. Far away the
+// tile would repeat in rows, so its mean colour takes over there, with slow mown patches.
+// near, far: mean albedo there (linear); mean: the texture's own mean (linear).
+export function enableLawnGround(material,views,{mean,near=[.014,.019,.0035],far=[.038,.056,.0055]}){
+  const compile=material.onBeforeCompile,key=material.customProgramCacheKey();
+  const uniforms={lawnViews:{value:views.map(v=>new T.Vector3(...v))},
+    lawnNear:{value:new T.Vector3(...near.map((v,i)=>v/mean[i]))},
+    lawnFar:{value:new T.Vector3(...far.map((v,i)=>v/mean[i]))}};
+  material.userData.lawnGround=uniforms;
+  material.onBeforeCompile=function(shader,renderer){
+    compile.call(this,shader,renderer);
+    Object.assign(shader.uniforms,uniforms);
+    shader.vertexShader=shader.vertexShader
+      .replace('#include <common>','#include <common>\nvarying vec3 vLawnWorld;')
+      .replace('#include <project_vertex>','#include <project_vertex>\nvLawnWorld=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    shader.fragmentShader=shader.fragmentShader
+      .replace('#include <common>',`#include <common>
+        varying vec3 vLawnWorld;
+        uniform vec3 lawnViews[${views.length}];
+        uniform vec3 lawnNear,lawnFar;
+        float lawnHash(vec2 p){vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+        float lawnNoise(vec2 p){vec2 c=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);
+          return mix(mix(lawnHash(c),lawnHash(c+vec2(1,0)),f.x),mix(lawnHash(c+vec2(0,1)),lawnHash(c+vec2(1,1)),f.x),f.y);}`)
+      .replace('#include <map_fragment>',`#include <map_fragment>
+        {
+          float lawnDistance=1e4;
+          for(int i=0;i<${views.length};i++)lawnDistance=min(lawnDistance,distance(vLawnWorld,lawnViews[i]));
+          float lawnCover=1.0-smoothstep(${LAWN_FADE[0].toFixed(1)},${LAWN_FADE[1].toFixed(1)},lawnDistance);
+          vec3 lawnTexel=diffuseColor.rgb/max(diffuse,vec3(.001));
+          lawnTexel=mix(lawnTexel,vec3(${mean.map(v=>v.toFixed(4)).join(',')}),smoothstep(16.0,40.0,length(vViewPosition)));
+          float lawnPatch=lawnNoise(vLawnWorld.xz*.21+vec2(7.3,1.9))*.6+lawnNoise(vLawnWorld.zx*.53)*.4-.5;
+          diffuseColor.rgb=lawnTexel*mix(lawnFar,lawnNear,lawnCover)*(1.0+.2*lawnPatch);
+        }`);
+  };
+  material.customProgramCacheKey=()=>key+':lawn-ground';
+  return uniforms;
 }
 
 export function createGarden() {

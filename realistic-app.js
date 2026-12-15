@@ -1,5 +1,5 @@
 import {upgradeArchitecture} from './architecture.js';
-import {createMeadow,createGarden} from './planting.js';
+import {createMeadow,createGarden,createLawn,enableLawnGround} from './planting.js';
 import {createContactMap,applyGroundLighting} from './surface-light.js';
 import {PreviewAO} from './preview-ao.js';
 import {afternoonSky} from './afternoon-sky.js';
@@ -792,32 +792,35 @@ async function selectProduct(id){
 }
 
 async function buildHouse() {
-  const [house, grassTex] = await Promise.all([loadTestHouse(renderer,concreteGrain),createGroundTexture()]);
+  const [house, grassTex, turfTex] = await Promise.all([loadTestHouse(renderer,concreteGrain),createGroundTexture(),
+    createGroundTexture('./assets/lawn-turf.webp',160/LAWN_TURF_METRES)]);
   tuneRealHouse(house.root,realismNormal);upgradeArchitecture(house.root);contactMap=createContactMap(house);house.root.traverse(o=>{if(/^00_LAWN/.test(o.name))o.visible=false;});testHouse=house;yardScene.add(house.root);
-  // The lawn photo is half dry leaves; tinted, it reads as a kept lawn from the yard views.
+  // The lawn photo is half dry leaves; tinted, it reads as grass in a permeable paving's openings.
   lawnGroundMaterial=new THREE.MeshStandardMaterial({color:'#c2edba',map:grassTex,normalMap:realismNormal,normalScale:new THREE.Vector2(.5,.5),roughness:.96});
-  enableGarageDaylight(lawnGroundMaterial,garageLight,'lawn');
-  applyGroundLighting(lawnGroundMaterial,contactMap);
+  // The lawn around the house: dense short grass (lawn-turf.webp) under the blade clumps.
+  const turfMaterial=new THREE.MeshStandardMaterial({map:turfTex,normalMap:realismNormal,normalScale:new THREE.Vector2(.5,.5),roughness:.96});
+  enableGarageDaylight(turfMaterial,garageLight,'lawn');
+  applyGroundLighting(turfMaterial,contactMap);
+  const views=lawnViews(house.info.presets);enableLawnGround(turfMaterial,views.views,{mean:LAWN_TURF_MEAN});
   meadow=createMeadow(grassTex);yardScene.add(meadow.group,createGarden());
-  const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,160),lawnGroundMaterial);
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,160),turfMaterial);
   ground.rotation.x=-Math.PI/2;ground.position.y=-.012;ground.receiveShadow=true;yardScene.add(ground);
-  const [x0,x1,z0,z1]=house.surface.bounds;
-  lawnBlades=createLawnBlades([-18,22,-20,15],mobileControls.compact?35000:78000,(x,z)=>
-    (x>-14.7&&x<14.3&&z>-16.3&&z<1.3)||
-    (x>=x0&&x<=x1&&z>=z0&&z<=z1&&house.surface.contains(x,z))
-  );
-  enableGarageDaylight(lawnBlades.material,garageLight,'blade');
+  lawnBlades=createLawn({...views,density:mobileControls.compact?.5:1,
+    exclude:(x,z)=>house.surface.contains(x,z)});
+  enableGarageDaylight(lawnBlades.userData.material,garageLight,'blade');
   yardScene.add(lawnBlades);
   garageTufts=createGarageTufts(house.surface,garageLight);
   yardScene.add(garageTufts);
   landscape=new THREE.Group();yardScene.add(landscape);
 }
 
-async function createGroundTexture() {
-  const texture = await new THREE.TextureLoader().loadAsync('./assets/lawn-ground.webp');
+// lawn-turf.webp covers 0.75 m; its mean colour (linear) from source/prepare-lawn-turf.py.
+const LAWN_TURF_METRES=.75,LAWN_TURF_MEAN=[.2203,.4030,.1133];
+async function createGroundTexture(url='./assets/lawn-ground.webp',repeat=133) {
+  const texture = await new THREE.TextureLoader().loadAsync(url);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
-  texture.repeat.set(133,133);
+  texture.repeat.set(repeat,repeat);
   texture.anisotropy = Math.min(16,renderer.capabilities.getMaxAnisotropy());
   return texture;
 }
@@ -898,6 +901,22 @@ function stoneLodViews(presets){
     return [...target.addScaledVector(offset,nearest).toArray(),...view.position];
   };
   return [[...TALL_VIEW.position,...WIDE_VIEW.position],closer('kerb',.5),closer('overhead',.3)].filter(Boolean).map(s=>s.map(v=>+v.toFixed(3)));
+}
+
+// Camera positions that look at the lawn: the general view from tall to wide screens
+// (very narrow ones step back) and the kerb view (with its target), which wide screens
+// bring closer.
+function lawnViews(presets){
+  const views=[],lowViews=[];
+  for(let blend=0;blend<=1;blend+=.25){
+    const target=new THREE.Vector3(...TALL_VIEW.target).lerp(new THREE.Vector3(...WIDE_VIEW.target),blend);
+    const position=new THREE.Vector3(...TALL_VIEW.position).lerp(new THREE.Vector3(...WIDE_VIEW.position),blend);
+    views.push(position.toArray());
+    if(!blend)views.push(position.sub(target).multiplyScalar(1.6).add(target).toArray());
+  }
+  const kerb=presets.kerb;
+  if(kerb)for(const scale of [1,.5])lowViews.push([...new THREE.Vector3(...kerb.position).sub(new THREE.Vector3(...kerb.target)).multiplyScalar(scale).add(new THREE.Vector3(...kerb.target)).toArray(),...kerb.target]);
+  return {views,lowViews};
 }
 
 function pavingSpec(selection=state){
@@ -981,11 +1000,44 @@ function updatePavingShadows(){
 // narrow ones step back a little. Shapes in between blend the two views.
 const WIDE_VIEW={position:[15.15,3.3,11.75],target:[9.05,.62,.65]};
 const TALL_VIEW={position:[16.15,3.7,14.37],target:[10.55,.65,.77]};
+// Wider screens see further right, past the house's back corner to the lawn behind the
+// garage. They turn the camera left (about the vertical) until the first ground points of
+// that lawn (measured from phone to ultra-wide shapes) lie just outside the right edge.
+// Turned so, the widest ones would show the open far end of the kerbside bed in the
+// bottom-left corner; there the lens narrows until that end lies outside too.
+const RIGHT_LAWN=[[12.6,-15.2],[12.9,-14.2],[13,-13.4],[12.8,-13]],BED_END=[[4.79,10.07],[8.8,10.07]];
 function perspectiveView(aspect){
   const blend=THREE.MathUtils.smoothstep(aspect,.72,1.3);
   const target=new THREE.Vector3(...TALL_VIEW.target).lerp(new THREE.Vector3(...WIDE_VIEW.target),blend);
   const offset=new THREE.Vector3(...TALL_VIEW.position).lerp(new THREE.Vector3(...WIDE_VIEW.position),blend).sub(target);
-  return {target,offset:offset.multiplyScalar(aspect<.72?Math.pow(.72/aspect,.75):1)};
+  offset.multiplyScalar(aspect<.72?Math.pow(.72/aspect,.75):1);
+  const position=target.clone().add(offset),up=new THREE.Vector3(0,1,0);
+  const probe=new THREE.PerspectiveCamera(42,aspect,.025,250),point=new THREE.Vector3(),margin=.012;
+  const lawn=RIGHT_LAWN.map(([x,z])=>new THREE.Vector3(x,.06,z));
+  const [[x0,z0],[x1,z1]]=BED_END,bedEnd=Array.from({length:9},(_,i)=>new THREE.Vector3(x0+(x1-x0)*i/8,0,z0+(z1-z0)*i/8));
+  const look=(fov,yaw)=>{
+    probe.fov=fov;probe.updateProjectionMatrix();probe.position.copy(position);
+    probe.lookAt(target.clone().sub(position).applyAxisAngle(up,yaw).add(position));probe.updateMatrixWorld();
+  };
+  const lawnShows=(fov,yaw)=>{look(fov,yaw);return lawn.some(p=>point.copy(p).project(probe).x<1+margin);};
+  // The smallest left turn that hides the lawn (none if it is out of view already).
+  const turn=fov=>{
+    if(!lawnShows(fov,0))return 0;
+    let low=0,high=.6;
+    for(let i=0;i<20;i++){const mid=(low+high)/2;if(lawnShows(fov,mid))low=mid;else high=mid;}
+    return high;
+  };
+  const bedShows=fov=>{look(fov,turn(fov));
+    return bedEnd.some(p=>{point.copy(p).project(probe);return point.x>-1-margin&&point.y>-1-margin;});};
+  let fov=42;
+  if(bedShows(fov)){
+    let low=30,high=42;
+    for(let i=0;i<16;i++){const mid=(low+high)/2;if(bedShows(mid))high=mid;else low=mid;}
+    fov=low;
+  }
+  const yaw=turn(fov);
+  target.sub(position).applyAxisAngle(up,yaw).add(position);
+  return {target,offset:position.sub(target),fov};
 }
 
 function setCamera(presetName,force=false) {
@@ -995,7 +1047,7 @@ function setCamera(presetName,force=false) {
   const aspect=view.clientWidth/Math.max(1,view.clientHeight);
   camera.clearViewOffset();camera.aspect=aspect;camera.near=.025;camera.far=250;camera.fov=42;
   let target,position;
-  if(presetName==='perspective')({target,offset:position}=perspectiveView(aspect));
+  if(presetName==='perspective'){let fov;({target,offset:position,fov}=perspectiveView(aspect));camera.fov=fov;}
   else{
     target=new THREE.Vector3(...preset.target);position=new THREE.Vector3(...preset.position).sub(target);
     // Keep the close crops from widening on landscape and fullscreen views.
