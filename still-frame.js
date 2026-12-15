@@ -5,7 +5,7 @@ import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 // are then drawn with the camera shifted by a fraction of a pixel and averaged.
 // Joints and grass blades thinner than a pixel settle into clean lines instead of
 // dots. The first frame is the usual one, so nothing waits for the extra frames.
-function halton(index, base) {
+export function halton(index, base) {
   let fraction = 1, result = 0;
   for (let i = index; i > 0; i = Math.floor(i / base)) {
     fraction /= base;
