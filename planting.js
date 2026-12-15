@@ -192,7 +192,12 @@ export function createLawn({views,lowViews=[],exclude=()=>false,density=1}){
   const all=[...views.map(([x,y,z])=>[x,y,z,0,0]),...lowViews.map(([x,y,z,tx,,tz])=>{
     const length=Math.hypot(tx-x,tz-z);return [x,y,z,(tx-x)/length,(tz-z)/length];
   })];
-  const sees=([vx,,vz,dx,dz],x,z)=>(dx===0&&dz===0)||(x-vx)*dx+(z-vz)*dz>=.64*Math.hypot(x-vx,z-vz);
+  // Within ~50 degrees of the view's direction: cos >= .64.
+  const sees=(view,x,z)=>{
+    const dx=view[3],dz=view[4];if(dx===0&&dz===0)return true;
+    const ox=x-view[0],oz=z-view[2],ahead=ox*dx+oz*dz;
+    return ahead>=0&&ahead*ahead>=.4096*(ox*ox+oz*oz);
+  };
   function need(x,z){
     let slope=0,near=Infinity;
     for(let i=0;i<all.length;i++){
@@ -233,11 +238,13 @@ export function createLawn({views,lowViews=[],exclude=()=>false,density=1}){
     }
     if(!places.length)continue;
     // Nearest clumps first: they hide the ones behind before those are shaded.
-    const order=Array.from({length:places.length/2},(_,i)=>{
+    const count=places.length/2,keys=new Float64Array(count);
+    for(let i=0;i<count;i++){
       const x=places[2*i],z=places[2*i+1];let key=Infinity;
-      for(const [vx,,vz] of views)key=Math.min(key,(x-vx)*(x-vx)+(z-vz)*(z-vz));
-      return [key,x,z];
-    }).sort((a,b)=>a[0]-b[0]);
+      for(let v=0;v<views.length;v++){const dx=x-views[v][0],dz=z-views[v][2];key=Math.min(key,dx*dx+dz*dz);}
+      keys[i]=key;
+    }
+    const order=new Uint32Array(count).map((_,i)=>i).sort((a,b)=>keys[a]-keys[b]);
     let closest=Infinity;
     for(const view of all){
       const [vx,vy,vz]=view;
@@ -245,10 +252,10 @@ export function createLawn({views,lowViews=[],exclude=()=>false,density=1}){
       const dx=Math.max(x0-vx,0,vx-x1),dz=Math.max(z0-vz,0,vz-z1);
       closest=Math.min(closest,Math.hypot(dx,vy-LAWN_GROUND,dz));
     }
-    const grass=new T.InstancedMesh(clumps[closest>LAWN_DETAIL?1:0],material,places.length/2);
+    const grass=new T.InstancedMesh(clumps[closest>LAWN_DETAIL?1:0],material,count);
     const matrices=grass.instanceMatrix.array,colours=new Float32Array(3*grass.count);
     for(let i=0;i<grass.count;i++){
-      const [,x,z]=order[i],p=patch(x,z);
+      const x=places[2*order[i]],z=places[2*order[i]+1],p=patch(x,z);
       const h=(.047+random()*.049)*(1+.13*p),sx=h*(.9+random()*.7),angle=random()*Math.PI*2;
       // Turned about the vertical, scaled (sx, h, h), standing on the ground.
       const cos=Math.cos(angle),sin=Math.sin(angle),m=16*i;
