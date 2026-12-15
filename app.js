@@ -323,7 +323,7 @@ function makeColorRecords(data) {
   return [
     ...STANDARD_FINISH_KEYS.map(id=>({id,...STANDARD_FINISHES[id]})),
     ...data.colors.filter(c=>!standardFinishKey(c.id)),
-    VENERA_SURFACE,...SHARED_LINE_COLORS,...MITAVA_COLORS,...TETRIS_COLORS,...TETRIS_T_COLORS,...KOMO_COLORS,
+    VENERA_SURFACE,...SHARED_LINE_COLORS,...RETRO_COLORS,...MITAVA_COLORS,...TETRIS_COLORS,...TETRIS_T_COLORS,...KOMO_COLORS,
     ...DEKOR240_COLORS,...DEKOR240_COMFORT_COLORS,...DAILE_COLORS,...BRIKERS_COLORS,...OSAKA_COLORS,...SOHO_COLORS,...POLYGON_COLORS,
     {id:'barons-white-mix',name:'White + White Abrasive',surface:'Mix',texture:'barons-white-mix-atlas.webp',atlas:true,onlyProduct:'barons240Comfort'},
     ...TACTILE_COLORS.map(c=>c.id==='tactile-yellow'?{...c,...YELLOW_PHOTO}:c),...GARDEN_COLORS,...QUADRO_COLORS,...IA_COLORS,...QUADRO8_COLORS

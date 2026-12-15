@@ -3,7 +3,7 @@
 // stones are made here, once per product, as RETRO_VARIANTS different stones: a
 // heightfield top on a 1 mm grid (rounded edges, conchoidal corner and edge chips,
 // a few dents, a slight tilt) with straight walls down to the base. meshoptimizer
-// (dist/vendor/meshopt_simplifier.js) then simplifies each stone within 0.15 mm,
+// (dist/vendor/meshopt_simplifier.js) then simplifies each stone within 0.2 mm,
 // with the same lighter levels as the other heavy stones (0.5 mm and 2 mm,
 // stone-lod.js), so a yard of Retro stones costs about as much as Urban 6 Modern.
 // The laying patterns pick a variant per stone from its seed (pattern-meshes.js).
@@ -12,14 +12,14 @@ import {MeshoptSimplifier as S} from './vendor/meshopt_simplifier.js';
 export const RETRO_VARIANTS=12;
 // Edge rounding radius and how big the worst chips get, per product (metres).
 export const RETRO_PRODUCTS={
- urban6ModernModel:{radius:.0025,chip:.02,depth:.012,edgeChips:2.2},
- barons240Comfort:{radius:.0035,chip:.02,depth:.013,edgeChips:2.2},
- dekor160Classic:{radius:.005,chip:.026,depth:.014,edgeChips:2.6},
+ urban6ModernModel:{radius:.0028,chip:.03,depth:.016,edgeChips:2.6},
+ barons240Comfort:{radius:.0035,chip:.03,depth:.018,edgeChips:2.6},
+ dekor160Classic:{radius:.005,chip:.036,depth:.02,edgeChips:3},
 };
 // How battered each variant is (0..1). Shuffled, so a stone's chips do not follow its
 // seed's tone (stone-tone.js makes higher seeds lighter).
 const SEVERITY=[.55,.12,.9,.3,.7,.2,1,.42,.08,.8,.36,.62];
-const TOP=.06,CELL=.001,DETAIL_ERROR=.00015,LOD_ERRORS=[.0005,.002];
+const TOP=.06,CELL=.001,DETAIL_ERROR=.0002,LOD_ERRORS=[.0005,.002];
 const CREASE=Math.cos(38*Math.PI/180);
 
 export function isRetroProduct(id){return Object.hasOwn(RETRO_PRODUCTS,id);}
@@ -48,10 +48,10 @@ function stoneSurface(a,b,spec,severity,seed){
  const chips=[];
  // Corners: the most exposed part, so they break first.
  for(const sx of [-1,1])for(const sz of [-1,1]){
-  if(rand()>.22+.7*severity)continue;
-  const size=range(.25,1)*severity*.8+.2;
-  chips.push({kind:'corner',sx,sz,su:Math.min(a*.7,spec.chip*size*range(.6,1.3)),sv:Math.min(b*.7,spec.chip*size*range(.6,1.3)),
-   depth:spec.depth*range(.35,1)*(.3+.7*severity),power:range(1,1.8),curve:range(.55,1),grain:range(.004,.007)});
+  if(rand()>.3+.75*severity)continue;
+  const size=range(.3,1)*(.25+.75*severity);
+  chips.push({kind:'corner',sx,sz,su:Math.min(a*.8,spec.chip*size*range(.6,1.4)),sv:Math.min(b*.8,spec.chip*size*range(.6,1.4)),
+   depth:spec.depth*range(.4,1)*(.35+.65*severity),power:range(.9,1.6),curve:range(.45,.85),grain:range(.003,.006)});
  }
  // Spalls along the edges, more on long edges.
  const edges=[{axis:'z',side:1,length:a},{axis:'z',side:-1,length:a},{axis:'x',side:1,length:b},{axis:'x',side:-1,length:b}];
@@ -62,7 +62,7 @@ function stoneSurface(a,b,spec,severity,seed){
   const half=Math.min(edge.length*.5,range(.004,.008+.02*severity));
   const other=edge.axis==='z'?b:a;
   chips.push({kind:'edge',axis:edge.axis,side:edge.side,at:range(-edge.length+half*.5,edge.length-half*.5),half,
-   inset:Math.min(other*.45,range(.002,.004+.008*severity)),depth:range(.0012,.002+.006*severity),curve:range(.6,1),grain:range(.003,.006)});
+   inset:Math.min(other*.45,range(.003,.005+.011*severity)),depth:range(.0015,.003+.008*severity),curve:range(.45,.85),grain:range(.003,.006)});
  }
  // Small knocks on the top.
  const dents=[];
@@ -88,7 +88,8 @@ function stoneSurface(a,b,spec,severity,seed){
    }
    if(q>=1)continue;
    // A sharp break line, then a shell-like fracture surface with some grain.
-   const fracture=TOP+.0003-depth*Math.pow(1-q,c.curve)+.00035*(1-q)*noise(x*1.7,z*1.7,grain);
+   const rough=.0006*noise(x*1.7,z*1.7,grain)+.0003*noise(z*2.3,x*2.3,grain*.45);
+   const fracture=TOP+.0003-depth*Math.pow(1-q,c.curve)+Math.min(1,4*(1-q))*rough;
    if(fracture<y)y=fracture;
   }
   return y;
