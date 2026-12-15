@@ -1,5 +1,6 @@
 import {upgradeArchitecture} from './architecture.js';
 import {createMeadow,createGarden,createLawn,enableLawnGround} from './planting.js';
+import {createGardenBeds} from './garden-beds.js';
 import {createContactMap,applyGroundLighting} from './surface-light.js';
 import {PreviewAO} from './preview-ao.js';
 import {afternoonSky} from './afternoon-sky.js';
@@ -825,10 +826,14 @@ async function buildHouse() {
   applyGroundLighting(turfMaterial,contactMap);
   const views=lawnViews(house.info.presets);enableLawnGround(turfMaterial,views.views,{mean:LAWN_TURF_MEAN});
   meadow=createMeadow(grassTex);yardScene.add(meadow.group,createGarden());
+  // Flower beds by the steps and along the walk, and drifts in the kerbside meadow.
+  const beds=createGardenBeds({mulchTexture:grassTex});
+  applyGroundLighting(beds.mulchMaterial,contactMap);
+  yardScene.add(beds.group);meadow.group.add(beds.meadowGroup);
   const ground=new THREE.Mesh(new THREE.PlaneGeometry(160,160),turfMaterial);
   ground.rotation.x=-Math.PI/2;ground.position.y=-.012;ground.receiveShadow=true;yardScene.add(ground);
   lawnBlades=createLawn({...views,density:mobileControls.compact?.5:1,
-    exclude:(x,z)=>house.surface.contains(x,z)});
+    exclude:(x,z)=>house.surface.contains(x,z)||beds.contains(x,z)});
   enableGarageDaylight(lawnBlades.userData.material,garageLight,'blade');
   yardScene.add(lawnBlades);
   garageTufts=createGarageTufts(house.surface,garageLight);

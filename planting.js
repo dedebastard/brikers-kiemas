@@ -56,7 +56,7 @@ function bladeLight(fragmentShader){
 
 // A blade is a few pixels wide: one bilinear lookup of the sun's shadow map is enough
 // for it, where the ground pays for the soft penumbra (realistic-light.js).
-function cheapBladeShadow(fragmentShader){
+export function cheapBladeShadow(fragmentShader){
   return fragmentShader.replace('#include <shadowmap_pars_fragment>',`#include <shadowmap_pars_fragment>
     #ifdef USE_SHADOWMAP
       float bladeShadow( sampler2D shadowMap, vec2 shadowMapSize, float shadowIntensity, float shadowBias, float shadowRadius, vec4 shadowCoord ) {
@@ -313,6 +313,8 @@ export function enableLawnGround(material,views,{mean,near=[.014,.019,.0035],far
   return uniforms;
 }
 
+// Leaves per twig cluster: enough for a full crown, as in a summer garden.
+const LEAVES=84;
 export function createGarden() {
   const random=generator(8517),group=new T.Group(),branches=[],clusters=[];
   const up=new T.Vector3(0,1,0);
@@ -323,7 +325,8 @@ export function createGarden() {
     g.applyMatrix4(new T.Matrix4().compose(start.clone().lerp(end,.5),q,new T.Vector3(1,1,1)));
     branches.push(g);
   }
-  for(const [x,z,h] of [[-16.5,1.2,8.2],[-7.0,-18,9],[15.9,-6.2,7.0],[-1.6,3.7,4.75],[-5,3.9,1.35],[-8,4.5,1.55],[18.7,1.1,1.7]]){
+  // The last two stand far left, behind the lawn: wide views see them against the sky.
+  for(const [x,z,h] of [[-16.5,1.2,8.2],[-7.0,-18,9],[15.9,-6.2,7.0],[-1.6,3.7,4.75],[-5,3.9,1.35],[-8,4.5,1.55],[18.7,1.1,1.7],[-23,-3,10.5],[-26,8.5,9]]){
     const base=new T.Vector3(x,0,z),top=base.clone().add(new T.Vector3(.03*h,.77*h,-.02*h));
     branch(base,top,.021*h,.006*h);
     for(let j=0;j<19;j++){
@@ -345,11 +348,11 @@ export function createGarden() {
   const leaf=new T.BufferGeometry();
   leaf.setAttribute('position',new T.Float32BufferAttribute([0,0,-.65,-.36,.07,-.1,0,.15,.12,.36,.04,-.1,.02,0,.70],3));
   leaf.setIndex([0,2,1,0,3,2,1,2,4,2,3,4]);leaf.computeVertexNormals();
-  const leaves=new T.InstancedMesh(leaf,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.82}),clusters.length*56);
+  const leaves=new T.InstancedMesh(leaf,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.82}),clusters.length*LEAVES);
   leaf.setAttribute('color',new T.Float32BufferAttribute([.68,.73,.63,.83,.89,.79,1,1,1,.91,.94,.83,.90,.93,.78],3));
   const m=new T.Object3D(),v=new T.Vector3(),color=new T.Color(),shades=[0x536735,0x667b3d,0x789047,0x89994b,0x596e38];
   let i=0;
-  for(const {tip,r,h} of clusters)for(let k=0;k<56;k++){
+  for(const {tip,r,h} of clusters)for(let k=0;k<LEAVES;k++){
     v.set(random()-.5,random()-.5,random()-.5).normalize().multiplyScalar(Math.cbrt(random())*r);
     m.position.copy(tip).add(v);m.rotation.set(random()*2-.8,random()*Math.PI*2,random()*2-1);
     m.scale.setScalar((.015+.017*random())*h);m.updateMatrix();leaves.setMatrixAt(i,m.matrix);
