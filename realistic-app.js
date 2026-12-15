@@ -1,6 +1,7 @@
 import {upgradeArchitecture} from './architecture.js';
 import {createMeadow,createGarden,createLawn,enableLawnGround} from './planting.js';
 import {createGardenBeds} from './garden-beds.js';
+import {createHouseLight} from './house-light.js';
 import {createContactMap,applyGroundLighting} from './surface-light.js';
 import {PreviewAO} from './preview-ao.js';
 import {afternoonSky} from './afternoon-sky.js';
@@ -306,7 +307,7 @@ let renderer, controls, camera, yardScene, catalogue, colorRecords;
 let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
 let composer, ssaoPass, lensPass, concreteGrain, yardLight=null;
-const skyOcclusion=createSkyOcclusion();
+const skyOcclusion=createSkyOcclusion(),houseLight=createHouseLight();
 let stillFrame=null, nextStillFrame=0;
 const stillSize=new THREE.Vector2();
 let pavingBuilder,pavingRevision=0,landscapeModel,shadowFraming,sceneReady=false,pavingLoading=false;
@@ -817,7 +818,7 @@ async function selectProduct(id){
 async function buildHouse() {
   const [house, grassTex, turfTex] = await Promise.all([loadTestHouse(renderer,concreteGrain),createGroundTexture(),
     createGroundTexture('./assets/lawn-turf.webp',160/LAWN_TURF_METRES)]);
-  tuneRealHouse(house.root,realismNormal);upgradeArchitecture(house.root);contactMap=createContactMap(house);house.root.traverse(o=>{if(/^00_LAWN/.test(o.name))o.visible=false;});testHouse=house;yardScene.add(house.root);
+  tuneRealHouse(house.root,realismNormal);upgradeArchitecture(house.root);contactMap=createContactMap(house);houseLight.cover(house.root);house.root.traverse(o=>{if(/^00_LAWN/.test(o.name))o.visible=false;});testHouse=house;yardScene.add(house.root);
   // The lawn photo is half dry leaves; tinted, it reads as grass in a permeable paving's openings.
   lawnGroundMaterial=new THREE.MeshStandardMaterial({color:'#c2edba',map:grassTex,normalMap:realismNormal,normalScale:new THREE.Vector2(.5,.5),roughness:.96});
   // The lawn around the house: dense short grass (lawn-turf.webp) under the blade clumps.
@@ -1345,7 +1346,8 @@ async function init() {
   productPicker.enableSelection();
   $('#loading').classList.add('done');requestRender();warmCommonSurfaces();
   // Sky light near the house is baked once the first image is on screen.
-  setTimeout(()=>{try{skyOcclusion.bake(renderer,testHouse.root);requestRender();}catch(error){console.warn('Dangaus šešėliavimas:',error);}},60);
+  setTimeout(()=>{try{skyOcclusion.bake(renderer,testHouse.root);requestRender();}catch(error){console.warn('Dangaus šešėliavimas:',error);}
+    try{houseLight.bake(renderer,testHouse.root);requestRender();}catch(error){console.warn('Namo dangaus šviesa:',error);}},60);
   try{studioServices?.ready();}catch(error){console.error(error);}
 }
 
