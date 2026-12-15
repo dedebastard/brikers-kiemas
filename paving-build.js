@@ -7,7 +7,7 @@ import {PRODUCTS} from './products.js';
 const houseSurfaces=new WeakMap();
 
 export async function buildPavingData(triangles,{product,options,layout,finishes}){
- await preparePavingProduct(product);
+ await preparePavingProduct(product,options);
  let surface=houseSurfaces.get(triangles);
  if(!surface){
   surface=createHouseSurface(triangles);

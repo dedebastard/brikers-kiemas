@@ -14,6 +14,8 @@ export const COLOUR_GROUPS=[
   {id:'colourmix',name:'Colormix',colours:{silver:'silver',moon:'moon',amber:'amber',venera:'venera',mercury:'mercury',bronze:'bronze',jupiter:null,saturn:null,mars:null}},
   // Quartz is not on the chart either; "visos" keeps it as well.
   {id:'signature',name:'Signature',colours:{'white-pearl':'signature-white-pearl','white-marble':'signature-white-marble','black-marble':'signature-black-marble','black-pearl':'signature-black-pearl',coral:null,quartz:'signature-quartz'}},
+  // Retro (2026-12-15): worn stones with broken corners, from Saul's photos (retro-stone.js).
+  {id:'retro',name:'Retro',colours:{grey:'retro-grey',red:'retro-red',brown:'retro-brown',black:'retro-black',mercury:'retro-mercury'}},
 ];
 
 // The table, product by product. Products missing here keep their own `colors`.
@@ -21,13 +23,13 @@ export const COLOUR_RANGE={
   bermuda8Classic:{colour:ALL,abrasive:ALL,colourmix:['moon','silver'],signature:ALL},
   victorian:{colour:ALL,abrasive:ALL,colourmix:['moon','silver','venera','amber']},
   barons360Comfort:{colour:ALL,abrasive:ALL,colourmix:['moon','silver'],signature:ALL},
-  barons240Comfort:{colour:ALL,abrasive:ALL,extra:['barons-white-mix']},
-  urban6ModernModel:{colour:ALL,abrasive:ALL,colourmix:['moon','silver','mercury'],signature:ALL},
+  barons240Comfort:{colour:ALL,abrasive:ALL,retro:ALL,extra:['barons-white-mix']},
+  urban6ModernModel:{colour:ALL,abrasive:ALL,colourmix:['moon','silver','mercury'],signature:ALL,retro:ALL},
   tetrisTModern:{colour:ALL,abrasive:ALL,colourmix:ALL},
   tetrisLModern:{colour:ALL,abrasive:ALL,colourmix:ALL},
   dekor150Comfort:{colour:ALL,abrasive:ALL},
   dekor150:{colour:ALL,abrasive:ALL},
-  dekor160Classic:{colour:ALL,abrasive:ALL,signature:ALL},
+  dekor160Classic:{colour:ALL,abrasive:ALL,signature:ALL,retro:ALL},
   dekor200Modern:{colour:ALL,abrasive:ALL,signature:ALL},
   dekor240Classic:{colour:ALL,abrasive:ALL,signature:ALL},
   dekor240Comfort:{colour:ALL,colourmix:ALL},
@@ -132,5 +134,6 @@ export function colourGroupOf(record){
   if(surface==='Abrasive'||surface==='Mix')return 'abrasive';
   if(surface==='Colourmix')return 'colourmix';
   if(surface==='Signature')return 'signature';
+  if(surface==='Retro')return 'retro';
   return 'colour';
 }

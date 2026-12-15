@@ -20,12 +20,15 @@ import { profileWithJointClearance } from './paving-joints.js';
 import { compactBermudaProfile } from './bermuda-render-profile.js';
 import { makeRectPattern, mergePatternParts, withStraightCut } from './pattern-meshes.js';
 import { stoneTint } from './stone-tone.js';
+import { isRetroProduct, prepareRetroStones, retroProfiles } from './retro-stone.js';
 const profileLoaders={
   luna360:()=>import('./luna-profiles.js').then(m=>m.LUNA_PROFILES),
   scandinavianMosaic6Modern:()=>import('./scandinavian-profile.js').then(m=>m.SCANDINAVIAN_PROFILES),
 };
 const preparedProfiles=new Map(),pendingProfiles=new Map();
-export function preparePavingProduct(id){
+export function preparePavingProduct(id,options){
+  // Retro stones are made on first use (retro-stone.js); its simplifier loads first.
+  if(options?.retro&&isRetroProduct(id))return prepareRetroStones();
   if(!Object.hasOwn(profileLoaders,id)||preparedProfiles.has(id))return;
   if(!pendingProfiles.has(id))pendingProfiles.set(id,profileLoaders[id]()
     .then(profiles=>{preparedProfiles.set(id,profiles);}).finally(()=>pendingProfiles.delete(id)));
@@ -112,6 +115,12 @@ export function makePavingData(bounds, exclusions=[], productId='victorian', opt
   const product=PRODUCTS[productId] || PRODUCTS.victorian;
   if(product===PRODUCTS.komo8Modern)return makeKomoPavingData(bounds,exclusions,product,options);
   const patterns=patternsFor(productId);
+  // Retro: every stone is one of the worn, chipped variants, in any laying pattern.
+  if(options.retro&&isRetroProduct(productId)){
+    const pattern=patterns.includes(options.pattern)?options.pattern:patterns[0];
+    return makeRectPattern(bounds,exclusions,product,{...options,pattern},
+      retroProfiles(productId,product,Math.max(product.joint,options.jointWidth||0)));
+  }
   if(patterns.includes(options.pattern)&&options.pattern!==patterns[0]){
     if(product===PRODUCTS.scandinavianMosaic6Modern)return makeScandinavianPavingData(bounds,exclusions,product,options,profilesFor(productId));
     if(product.shape==='rect'||product.shape==='square'){
