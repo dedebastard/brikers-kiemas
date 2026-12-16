@@ -46,7 +46,7 @@ export const COLOUR_RANGE={
   // Komo 8 has no Abrasive in the table; Saul (2026-12-14) asked to keep the four it had.
   komo8Modern:{colour:ALL,abrasive:['grey','white','brown','black'],colourmix:['moon','silver','mercury'],signature:ALL},
   luna360:{colour:ALL,colourmix:['silver','mercury']},
-  mitavaMosaic6Comfort:{colour:ALL,colourmix:['silver','mercury','amber']},
+  mitavaMosaic6Comfort:{colour:ALL,colourmix:['silver','mercury','amber','venera']},
   scandinavianMosaic6Modern:{colour:ALL,colourmix:ALL},
   nostal6Classic:{colour:ALL},
   nostal120Classic:{colour:ALL},
