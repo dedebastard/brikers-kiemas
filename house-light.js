@@ -40,6 +40,7 @@ export function createHouseLight() {
   function patch(material) {
     if (patched.has(material) || !material.isMeshStandardMaterial) return;
     patched.add(material);
+    const facade = !!material.userData.facadePaint;
     const compile = material.onBeforeCompile, key = material.customProgramCacheKey();
     material.onBeforeCompile = function (shader, renderer) {
       compile.call(this, shader, renderer);
@@ -80,8 +81,18 @@ export function createHouseLight() {
         }
         #endif
         #include <lights_fragment_end>`);
+      // Reuse the plaster's roughness noise at two world scales. The slight
+      // variation continues across UV seams. Ground splash fades up the plinth.
+      if (facade) shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        #ifdef USE_ROUGHNESSMAP
+          vec2 wallUV = vec2(vHouseWorld.x + vHouseWorld.z, vHouseWorld.y);
+          float mineral = texture2D(roughnessMap, wallUV * .31).r - .88;
+          float lime = texture2D(roughnessMap, wallUV * .021).r - .88;
+          float skirting = 1.0 - smoothstep(.055, .38 + .38 * lime, vHouseWorld.y);
+          diffuseColor.rgb *= (1.0 + .46 * mineral + .32 * lime) * (1.0 - .19 * skirting);
+        #endif`);
     };
-    material.customProgramCacheKey = () => key + '-house-sky';
+    material.customProgramCacheKey = () => key + (facade ? '-house-sky-facade' : '-house-sky');
     material.needsUpdate = true;
   }
 

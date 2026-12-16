@@ -11,7 +11,61 @@ export function fitHouseShadows(light,mode){
  const detail=mode==='detail'||mode==='kerb',bounds=detail?[5,18,-.2,8.2,-5,11]:[-16.5,19.5,-.2,8.2,-16.5,11];
  light.updateMatrixWorld(true);light.target.updateMatrixWorld(true);light.shadow.updateMatrices(light);
  const box=new THREE.Box3();for(const x of bounds.slice(0,2))for(const y of bounds.slice(2,4))for(const z of bounds.slice(4,6))box.expandByPoint(new THREE.Vector3(x,y,z).applyMatrix4(light.shadow.camera.matrixWorldInverse));
- const camera=light.shadow.camera;Object.assign(camera,{left:box.min.x-1,right:box.max.x+1,bottom:box.min.y-1,top:box.max.y+1,near:Math.max(.1,-box.max.z-2),far:Math.max(2,-box.min.z+3)});camera.updateProjectionMatrix();
+ // Keep the off-camera tree crowns in the depth range of the close view
+ // without spreading the shadow texels over a wider area of the kerb.
+ const camera=light.shadow.camera,nearPadding=detail?9:2;
+ Object.assign(camera,{left:box.min.x-1,right:box.max.x+1,bottom:box.min.y-1,top:box.max.y+1,
+   near:Math.max(.1,-box.max.z-nearPadding),far:Math.max(2,-box.min.z+3)});
+ camera.updateProjectionMatrix();
  light.shadow.bias=detail?-.000025:-.00006;light.shadow.normalBias=detail?.0012:.0035;light.shadow.radius=1.4;light.shadow.needsUpdate=true;
  return bounds;
+}
+
+// "Bendras vaizdas". Wide screens show the house in three-quarter view with the drive
+// filling the lower half. Tall screens (tablets, phones, narrow windows) turn toward
+// the garage drive, so the garage stays whole and the paving stays close; very
+// narrow ones step back a little. Shapes in between blend the two views.
+export const WIDE_VIEW={position:[15.45,3.2,12.42],target:[8.9,1.33,.65]};
+export const TALL_VIEW={position:[15.8,3.1,14.37],target:[10.55,1.22,.77]};
+// Wider screens see further right, past the house's back corner to the lawn behind the
+// garage. They turn the camera left (about the vertical) until the first ground points of
+// that lawn (measured from phone to ultra-wide shapes) lie just outside the right edge.
+// Turned so, the widest ones would show the open far end of the kerbside bed in the
+// bottom-left corner; there the lens narrows until that end lies outside too.
+const RIGHT_LAWN=[[12.6,-15.2],[12.9,-14.2],[13,-13.4],[12.8,-13]],BED_END=[[4.79,10.07],[8.8,10.07]];
+export function perspectiveView(aspect){
+  const blend=THREE.MathUtils.smoothstep(aspect,.72,1.3);
+  const target=new THREE.Vector3(...TALL_VIEW.target).lerp(new THREE.Vector3(...WIDE_VIEW.target),blend);
+  // Tilt down for ultra-wide displays so the near corner of the comparison
+  // area stays visible. Keep the eye on the same segment used for stone LOD.
+  target.y-=THREE.MathUtils.clamp(aspect-1.8,0,1.5);
+  const offset=new THREE.Vector3(...TALL_VIEW.position).lerp(new THREE.Vector3(...WIDE_VIEW.position),blend).sub(target);
+  offset.multiplyScalar(aspect<.72?Math.pow(.72/aspect,.75):1);
+  const position=target.clone().add(offset),up=new THREE.Vector3(0,1,0);
+  const probe=new THREE.PerspectiveCamera(42,aspect,.025,250),point=new THREE.Vector3(),margin=.012;
+  const lawn=RIGHT_LAWN.map(([x,z])=>new THREE.Vector3(x,.06,z));
+  const [[x0,z0],[x1,z1]]=BED_END,bedEnd=Array.from({length:65},(_,i)=>new THREE.Vector3(x0+(x1-x0)*i/64,0,z0+(z1-z0)*i/64));
+  const look=(fov,yaw)=>{
+    probe.fov=fov;probe.updateProjectionMatrix();probe.position.copy(position);
+    probe.lookAt(target.clone().sub(position).applyAxisAngle(up,yaw).add(position));probe.updateMatrixWorld();
+  };
+  const lawnShows=(fov,yaw)=>{look(fov,yaw);return lawn.some(p=>point.copy(p).project(probe).x<1+margin);};
+  // The smallest left turn that hides the lawn (none if it is out of view already).
+  const turn=fov=>{
+    if(!lawnShows(fov,0))return 0;
+    let low=0,high=.6;
+    for(let i=0;i<20;i++){const mid=(low+high)/2;if(lawnShows(fov,mid))low=mid;else high=mid;}
+    return high;
+  };
+  const bedShows=fov=>{look(fov,turn(fov));
+    return bedEnd.some(p=>{point.copy(p).project(probe);return point.x>-1-margin&&point.y>-1-margin;});};
+  let fov=50;
+  if(bedShows(fov)){
+    let low=aspect>1.8?18:30,high=fov;
+    for(let i=0;i<16;i++){const mid=(low+high)/2;if(bedShows(mid))high=mid;else low=mid;}
+    fov=low;
+  }
+  const yaw=turn(fov);
+  target.sub(position).applyAxisAngle(up,yaw).add(position);
+  return {target,offset:position.sub(target),fov};
 }

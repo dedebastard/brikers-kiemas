@@ -185,7 +185,23 @@ export function createAccumulator(renderer) {
   const quad = new FullScreenQuad(new THREE.ShaderMaterial({
     uniforms: {frame: {value: null}, weight: {value: 1}},
     vertexShader: 'varying vec2 vUv;\nvoid main(){vUv=uv;gl_Position=vec4(position.xy,0.,1.);}',
-    fragmentShader: 'uniform sampler2D frame;\nuniform float weight;\nvarying vec2 vUv;\nvoid main(){gl_FragColor=vec4(texture2D(frame,vUv).rgb,weight);}',
+    // Both targets have the same size. A filtered read can spread a non-finite
+    // HDR sample to its neighbours and poison their averages for the entire shot.
+    fragmentShader: `uniform sampler2D frame;
+      uniform float weight;
+      bool invalidSample(vec3 c) { return any(isnan(c)) || any(isinf(c)); }
+      void main() {
+        ivec2 p = ivec2(gl_FragCoord.xy);
+        vec3 c = texelFetch(frame, p, 0).rgb;
+        if (invalidSample(c)) {
+          if (weight < 1.) discard; // keep the previous average
+          // First sample of a new shot must also replace any old target data.
+          int dx = p.x > 0 ? -1 : min(1, textureSize(frame, 0).x - 1);
+          c = texelFetch(frame, p + ivec2(dx, 0), 0).rgb;
+          if (invalidSample(c)) c = vec3(0.);
+        }
+        gl_FragColor = vec4(c, weight);
+      }`,
     // Colour: new = old + (frame - old) · weight. Alpha stays the first frame's 1.
     blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
     blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
