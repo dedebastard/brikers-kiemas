@@ -18,9 +18,9 @@ import { makeKomoPavingData } from './komo-paving.js';
 import { patternsFor } from './laying-patterns.js';
 import { profileWithJointClearance } from './paving-joints.js';
 import { compactBermudaProfile } from './bermuda-render-profile.js';
-import { makeRectPattern, mergePatternParts, withStraightCut } from './pattern-meshes.js';
+import { makeRectPattern, mergePatternParts, withStraightCut } from './pattern-meshes.js?v=retro2';
 import { stoneTint } from './stone-tone.js';
-import { isRetroProduct, prepareRetroStones, retroProfiles } from './retro-stone.js';
+import { isRetroProduct, prepareRetroStones, retroProfiles } from './retro-stone.js?v=retro2';
 const profileLoaders={
   luna360:()=>import('./luna-profiles.js').then(m=>m.LUNA_PROFILES),
   scandinavianMosaic6Modern:()=>import('./scandinavian-profile.js').then(m=>m.SCANDINAVIAN_PROFILES),

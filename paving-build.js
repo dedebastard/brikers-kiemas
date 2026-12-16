@@ -1,6 +1,6 @@
 import {createHouseSurface} from './house-surface.js';
-import {preparePavingProduct} from './paving.js';
-import {makeTestHousePaving} from './yard-paving.js';
+import {preparePavingProduct} from './paving.js?v=retro2';
+import {makeTestHousePaving} from './yard-paving.js?v=retro2';
 import {makeFinishPicker} from './paving-colour-layout.js';
 import {PRODUCTS} from './products.js';
 

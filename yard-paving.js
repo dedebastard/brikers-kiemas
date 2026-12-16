@@ -1,6 +1,6 @@
 import { houseCutProfile } from './house-cut-profile.js';
 import {clipPavingToSurface} from './house-surface.js';
-import {makePavingData} from './paving.js';
+import {makePavingData} from './paving.js?v=retro2';
 import {makeProfilePavingData} from './tavr-paving.js';
 import {PRODUCTS} from './products.js';
 import {stoneLevel} from './stone-lod.js';

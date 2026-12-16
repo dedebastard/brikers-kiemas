@@ -1,5 +1,5 @@
 import {makeProfilePavingData} from './tavr-paving.js';
-import {rectangularPlacements} from './pattern-placements.js';
+import {rectangularPlacements} from './pattern-placements.js?v=retro2';
 import {profileWithJointClearance} from './paving-joints.js';
 import {houseCutProfile} from './house-cut-profile.js';
 import {withLevels} from './stone-lod.js';

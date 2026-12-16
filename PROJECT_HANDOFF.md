@@ -2,9 +2,30 @@
 
 ## Resume here · 2026-12-16
 
+### Retro paving and joint sand
+
+Continue from the latest verified `main`. This change is on [codex/retro-joints](https://github.com/dedebastard/brikers-kiemas/tree/codex/retro-joints), based on the verified Pages deployment of [10622db](https://github.com/dedebastard/brikers-kiemas/commit/10622db71e65b433124733cfdcf48686b7007418) from [PR #27](https://github.com/dedebastard/brikers-kiemas/pull/27). If the branch is still open, check its head before resuming. After merge, check the Pages build and deploy jobs on the merge SHA and branch from that version or a newer verified head.
+
+Open [Bermuda Retro Grey](https://dedebastard.github.io/brikers-kiemas/?product=bermuda8Classic&main=retro-grey&v=retro2) or [Victorian Retro Mercury](https://dedebastard.github.io/brikers-kiemas/?product=victorian&main=retro-mercury&v=retro2). Use the kerb camera for the chipped corners and the overhead view for pattern alignment. The default selection remains unchanged.
+
+- `colour-range.js` enables the existing five Retro finishes on Dekor 200 Modern, Prizma 6 Classic and Modern, Dekor 240 Classic, Bermuda 8 Classic and Victorian 6 Modern. No new texture files. A mix containing Retro uses worn geometry throughout, consistent with the earlier products. Pure standard finishes retain their original meshes.
+- `retro-stone.js` applies the existing 12 deterministic wear variants to each new product. The three- and six-sided profiles sample the same pits, fractures and edge spalls in local edge coordinates on a subdivided fan. Keep the corner locks, cut profiles, physical thickness and two reduced meshes. `pattern-placements.js` follows the existing hex column offsets and Bermuda CAD pitch. Each triangle has its own seed and retains its colour side. The Retro triangle is a procedural mould approximation. The original CAD profile still serves standard finishes.
+- `paving-joints.js` and `realistic-app.js` place a mineral sand layer 2–4.5 mm below the 60 mm top instead of 11 mm. Recess varies with bevel depth, wear, crown and relief. A shared, seeded texture supplies colour and bump with 1 mm texels and mipmaps. The kerb backing uses the existing 0.4 mm offset. Grass in the two permeable products is unchanged. Check the sand level when adding a mould with deeper relief.
+- `index.html` pins the affected modules to `?v=retro2`. Module workers do not inherit import maps, so update the URLs from `paving-build-client.js` through the worker's dependency chain as well when revising those modules. Preserve the existing version keys for unchanged modules.
+
+### Checks for this release
+
+- Run `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs` with the browser setup below. All 17 tests passed on Node 24, including [eight Retro checks](tests/retro.test.mjs). Also compare the nine Retro products against the catalogue whenever updating availability. The three earlier products' position and normal buffers matched the base commit byte for byte for all variants and levels at 5 mm joints.
+- Extra Chromium checks used WebGL 2 with SwiftShader. At 1280×720 and 390×844, all six products exposed five working Retro buttons. Swapping Retro tones reused geometry, returning to a plain colour rebuilt it, and both permeable products restored their grass. These are simulated viewports. Physical mobile GPU performance remains unmeasured.
+- Full-yard verification used the actual house footprint and two finishes in all 22 product and pattern combinations. The cuts had finite attributes and each full stone belonged to one finish. The main-thread fallback was also exercised for Bermuda and Victorian with the worker disabled.
+- Served the unmodified app under the Pages subpath locally on desktop and phone layouts. Confirmed the versioned worker, Victorian Retro Mercury, the two-kerb cart flow and WebGL frame requests. Captured a 16-sample Bermuda Retro Grey PNG with the studio download button. No live quote or analytics request was sent.
+- For future visual QA, compare the same product, finish and camera. Check the shaded kerb, sunlit sand, small surface pits and triangle pairs. Keep the 5 mm display joint and the actual product pitch independent. Any future fine tuning of sand tint or wear severity should use matching product photos.
+
+### Previous release
+
 The release from [codex/kiemas-continuity](https://github.com/dedebastard/brikers-kiemas/tree/codex/kiemas-continuity) combines [cart fixes](https://github.com/dedebastard/brikers-kiemas/commit/cfdc055db2d9eff8cfac4e8b080d6b630a578c4d) with [daylight, planting and progressive rendering](https://github.com/dedebastard/brikers-kiemas/commit/81a4ee351d96a025876c9f06f0193dc43b04d728). The previous Pages checkpoint on `main` was [4f5420b](https://github.com/dedebastard/brikers-kiemas/commit/4f5420b8da0aa4d83ace6ffca5c012d5d0e29f76). For subsequent sessions check the current `main` and its Pages deployment status before branching.
 
-[Open the published Mercury selection](https://dedebastard.github.io/brikers-kiemas/?product=dekor240Comfort&main=dekor240-comfort-mercury&v=81a4ee3). On release, `index.html` requests the changed JavaScript modules using `?v=81a4ee3` so cached copies of the old camera and cart cannot mix with the new entry point. For future releases update the affected URLs in the import map and the module script together. Verify the Pages build and deployment for the merged commit, then check the live app.
+[Open the published Mercury selection](https://dedebastard.github.io/brikers-kiemas/?product=dekor240Comfort&main=dekor240-comfort-mercury&v=81a4ee3). That release pinned its changed JavaScript modules using `?v=81a4ee3` so cached copies of the old camera and cart cannot mix with the new entry point. For future releases update the affected URLs in the import map and the module script together. Verify the Pages build and deployment for the merged commit, then check the live app.
 
 ### Start a Claude Code or Codex session
 
@@ -13,7 +34,7 @@ The release from [codex/kiemas-continuity](https://github.com/dedebastard/briker
 3. Serve the repository root with `python3 -m http.server 8000 --bind 127.0.0.1`. Open http://127.0.0.1:8000/ with WebGL 2 enabled. Runtime modules, textures and models are already in this tree. Earlier export instructions referring to a dist directory or a build step describe a different snapshot.
 4. Test the affected flow, run the checks below, then update this file before committing. Record the base commit, branch or PR, decisions, checks actually run and any gaps. Use the PR or `git rev-parse HEAD` for the latest commit ID. Hand off the branch and pending work to the next session.
 
-## Completed on this branch
+## Earlier work from PR #27
 
 ### Garden daylight and framing
 
@@ -44,7 +65,7 @@ The release from [codex/kiemas-continuity](https://github.com/dedebastard/briker
 | Rendering | `scene-quality.js` calculates overview framing and shadow bounds. Three.js WebGL draws the scene with HDR lighting, a baked backdrop and sun shadows. `realistic-light.js`, `sky-occlusion.js` and `house-light.js` handle lighting. The detailed preview uses ambient occlusion, lens processing and up to 16 accumulated still samples. `beauty-render.js` supports a separate progressive capture. `requestRender()` cancels that capture when the view changes. |
 | Integration | `selectionSnapshot()` feeds `studio-services.js` and `window.BrikersStudio`. The local cart uses `brikers-cart-v1` with separate paving and kerb keys. In host mode `embed-bridge.js` forwards both current lines to the parent via `cart:add`. Preserve the v1 payload and check GA consent before sending events. |
 
-## Validation
+## Earlier validation and browser setup
 
 - For the Pages release, served the app under `/brikers-kiemas/` locally with the published selection link. At desktop and mobile widths all seven changed JS files loaded with the same version. Both runs initialized Mercury, added a second kerb without duplicating paving and requested a WebGL frame. One parallel run of the mock quote retry test timed out waiting for the success view. Three consecutive full runs with `node --test --test-concurrency=1 tests/beauty.test.cjs tests/cart.test.cjs tests/garden.test.mjs` passed. No live quote was sent.
 

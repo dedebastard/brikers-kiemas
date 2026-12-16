@@ -1,4 +1,4 @@
-import {buildPavingData} from './paving-build.js';
+import {buildPavingData} from './paving-build.js?v=retro2';
 
 let triangles;
 
