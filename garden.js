@@ -7,10 +7,26 @@ import {stoneLightness,stoneTint} from './stone-tone.js';
 function inRing(x,z,ring){let inside=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
   const a=ring[i],b=ring[j];if((a[1]>z)!==(b[1]>z)&&x<(b[0]-a[0])*(z-a[1])/(b[1]-a[1])+a[0])inside=!inside;
 }return inside;}
+// The same mould repeats across the yard. Reject distant holes before a
+// polygon test when placing thousands of pebbles and blades.
+const openings=GARDEN_PROFILE.holes.map(ring=>{
+  const xs=ring.map(p=>p[0]),zs=ring.map(p=>p[1]);
+  return {ring,x0:Math.min(...xs),x1:Math.max(...xs),z0:Math.min(...zs),z1:Math.max(...zs)};
+});
+function emptyAt(x,z,small){
+  const pitch=small ? .2 : .4;
+  const u=x-Math.round(x/pitch)*pitch,v=z-Math.round(z/pitch)*pitch;
+  if(small)return !inRing(u,v,GARDEN200_PROFILE.footprint);
+  for(const h of openings){
+    if(u>=h.x0&&u<=h.x1&&v>=h.z0&&v<=h.z1&&inRing(u,v,h.ring))return true;
+  }
+  return !inRing(u,v,GARDEN_PROFILE.footprint);
+}
 export function isGardenOpening(x,z,margin=.008,productId='ekoGarden400'){
-  const profile=productId==='garden200Modern'?GARDEN200_PROFILE:GARDEN_PROFILE,pitch=productId==='garden200Modern'?.2:.4;
-  const empty=(gx,gz)=>{const lx=gx-Math.round(gx/pitch)*pitch,lz=gz-Math.round(gz/pitch)*pitch;return !inRing(lx,lz,profile.footprint)||profile.holes.some(h=>inRing(lx,lz,h));};
-  return [[0,0],[-margin,0],[margin,0],[0,-margin],[0,margin]].every(([dx,dz])=>empty(x+dx,z+dz));
+  const small=productId==='garden200Modern';
+  return emptyAt(x,z,small)&&(!margin||(
+    emptyAt(x-margin,z,small)&&emptyAt(x+margin,z,small)&&
+    emptyAt(x,z-margin,small)&&emptyAt(x,z+margin,small)));
 }
 
 // Whole modules share one detailed mesh on the GPU. Only edge cuts are expanded.

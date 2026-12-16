@@ -33,7 +33,8 @@ import { ContactAOPass, hdrSamples } from './contact-ao.js';
 import { TACTILE_COLORS, TACTILE_PROFILE } from './tactile-profile.js';
 import { createTactileRelief, enableTactileUV } from './tactile.js';
 import { GARDEN_COLORS } from './garden-profile.js';
-import { createGardenInstances, isGardenOpening } from './garden.js';
+import { createGardenInstances } from './garden.js';
+import { ECO_BED, gravelMaterial, createEcoDetails } from './eco-fill.js';
 import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, jointFillLevel, jointSandPixels } from './paving-joints.js';
 import { enableJointShade } from './joint-shade.js';
 import { enablePlainStones, PLAIN_STONE_STRENGTH } from './plain-stone.js';
@@ -330,7 +331,7 @@ const pickingPoint = new THREE.Vector3();
 const view = $('#viewer');
 const canvas = $('#scene');
 const clock = new THREE.Clock();
-let landscape, shadowLight, lawnGroundMaterial, lawnBlades, garageLight, garageTufts, mobileControls, productPicker, studioServices;
+let landscape, shadowLight, lawnBlades, garageLight, garageTufts, mobileControls, productPicker, studioServices;
 
 function toast(message) {
   $('#toast').textContent = message;
@@ -820,8 +821,6 @@ async function buildHouse() {
   const [house, grassTex, turfTex] = await Promise.all([loadTestHouse(renderer,concreteGrain),createGroundTexture(),
     createGroundTexture('./assets/lawn-turf.webp',160/LAWN_TURF_METRES)]);
   tuneRealHouse(house.root,realismNormal);upgradeArchitecture(house.root);contactMap=createContactMap(house);houseLight.cover(house.root);house.root.traverse(o=>{if(/^00_LAWN/.test(o.name))o.visible=false;});testHouse=house;yardScene.add(house.root);
-  // The lawn photo is half dry leaves; tinted, it reads as grass in a permeable paving's openings.
-  lawnGroundMaterial=new THREE.MeshStandardMaterial({color:'#c2edba',map:grassTex,normalMap:realismNormal,normalScale:new THREE.Vector2(.5,.5),roughness:.96});
   // The lawn around the house: dense short grass (lawn-turf.webp) under the blade clumps.
   const turfMaterial=new THREE.MeshStandardMaterial({map:turfTex,normalMap:realismNormal,normalScale:new THREE.Vector2(.5,.5),roughness:.96});
   enableGarageDaylight(turfMaterial,garageLight,'lawn');
@@ -852,36 +851,6 @@ async function createGroundTexture(url='./assets/lawn-ground.webp',repeat=133) {
   texture.repeat.set(repeat,repeat);
   texture.anisotropy = Math.min(16,renderer.capabilities.getMaxAnisotropy());
   return texture;
-}
-
-function createLawnBlades(bounds, count, exclude = () => false) {
-  const positions=[],colors=[],indices=[];
-  const dark=new THREE.Color('#30421d'),light=new THREE.Color('#7a8b4a');
-  const shades=Array.from({length:5},(_,i)=>dark.clone().lerp(light,i/6));
-  let seed=4731;
-  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-  for(let i=0;i<count;i++) {
-    const x=THREE.MathUtils.lerp(bounds[0],bounds[1],random());
-    const z=THREE.MathUtils.lerp(bounds[2],bounds[3],random());
-    if(exclude(x,z))continue;
-    const angle=random()*Math.PI*2,h=.025+random()*.045,w=.002+random()*.003;
-    const dx=Math.cos(angle),dz=Math.sin(angle),bend=h*(.15+random()*.4);
-    const n=positions.length/3;
-    positions.push(x-dz*w,-.004,z+dx*w,x+dz*w,-.004,z-dx*w,
-      x+dx*bend*.4-dz*w*.55,h*.58,z+dz*bend*.4+dx*w*.55,
-      x+dx*bend*.4+dz*w*.55,h*.58,z+dz*bend*.4-dx*w*.55,
-      x+dx*bend,h,z+dz*bend);
-    indices.push(n,n+1,n+2,n+1,n+3,n+2,n+2,n+3,n+4);
-    const variation=.72+random()*.5;
-    for(const shade of shades)colors.push(shade.r*variation,shade.g*variation,shade.b*variation);
-  }
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
-  geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingSphere();
-  const material=new THREE.MeshStandardMaterial({vertexColors:true,side:THREE.DoubleSide,roughness:.92});
-  const grass=new THREE.Mesh(geometry,material);grass.receiveShadow=true;
-  grass.name='Natural curved lawn blades';return grass;
 }
 
 function geometryFromPaving(data) {
@@ -995,9 +964,16 @@ async function createPaving(rebuildBorder=true,prepared=null){
   if(!data||revision!==pavingRevision)return;
 
   if(paving){yardScene.remove(paving);paving.traverse(child=>{child.geometry?.dispose();if(child.isInstancedMesh)child.dispose();});}
-  const level=product.permeable?.051:jointFillLevel(product,spec.options.retro);
+  const level=product.permeable ? ECO_BED : jointFillLevel(product,spec.options.retro);
   const groundModel=product.permeable?productId:'sand:'+level,rebuildLandscape=landscapeModel!==groundModel;
-  if(rebuildLandscape)for(const mesh of [...landscape.children]){landscape.remove(mesh);mesh.traverse(child=>{child.geometry?.dispose();if(child.material&&!Array.isArray(child.material))child.material.dispose();});}
+  if(rebuildLandscape)for(const mesh of [...landscape.children]){
+    landscape.remove(mesh);
+    mesh.traverse(child=>{
+      child.geometry?.dispose();
+      if(child.isInstancedMesh)child.dispose();
+      child.material?.dispose();
+    });
+  }
   const ids=selectedPavingIds();
   setSurface(mainMaterial,ids[0]);
   const pickFinish=mixed&&product.tactile?makeFinishPicker(layout,finishes,product):null;
@@ -1019,11 +995,17 @@ async function createPaving(rebuildBorder=true,prepared=null){
   yardScene.add(paving);
   if(rebuildLandscape){
     landscapeModel=groundModel;
-    const sand=product.permeable?lawnGroundMaterial.clone():sandMaterial();
-    enableGarageDaylight(sand,garageLight,product.permeable?'lawn':'joint');
-    applyGroundLighting(sand,contactMap);
-    const base=makeTestHouseSand(testHouse.info,exclusions,sand,level,product.permeable?null:testHouse.surface);if(product.permeable)base.position.y=-.004;landscape.add(base);
-    if(product.permeable){const grass=createLawnBlades(testHouse.surface.bounds,mobileControls.compact?38000:65000,(x,z)=>!testHouse.surface.contains(x,z)||!isGardenOpening(x,z,.008,state.product));grass.geometry.scale(1,.45,1);grass.position.y=.047;enableGarageDaylight(grass.material,garageLight,'blade');landscape.add(grass);}
+    const fill=product.permeable ? gravelMaterial(renderer.capabilities.getMaxAnisotropy()) : sandMaterial();
+    enableGarageDaylight(fill,garageLight,'joint');
+    applyGroundLighting(fill,contactMap);
+    landscape.add(makeTestHouseSand(testHouse.info,exclusions,fill,level,testHouse.surface));
+    if(product.permeable){
+      const {gravel,grass}=createEcoDetails(testHouse.surface,productId,testHouse.info.presets.kerb.target);
+      enableGarageDaylight(gravel.material,garageLight,'joint');
+      applyGroundLighting(gravel.material,contactMap);
+      enableGarageDaylight(grass.material,garageLight,'blade');
+      landscape.add(gravel,grass);
+    }
   }
   if(ssaoPass)ssaoPass.invalid=true;
   updatePavingShadows();
