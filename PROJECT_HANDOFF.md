@@ -2,7 +2,14 @@
 
 ## Resume here · 2026-12-16
 
-### EKO 200 and EKO 400 gravel
+### Mitava Mosaic 6 Comfort · Venera
+
+[codex/mitava-venera](https://github.com/dedebastard/brikers-kiemas/tree/codex/mitava-venera) starts from [2e1e513](https://github.com/dedebastard/brikers-kiemas/commit/2e1e5131b7e7db051fbbd37b88ebff0d0eceaf68), the verified [PR #29](https://github.com/dedebastard/brikers-kiemas/pull/29) Pages release. Check the branch and deployment status when resuming. After deployment open [Mitava Mosaic in Venera](https://dedebastard.github.io/brikers-kiemas/?product=mitavaMosaic6Comfort&main=venera&v=mitava1).
+
+- Added the shared `venera` finish to the Mitava Colormix list in `colour-range.js`. The existing albedo, normal map and swatch are used with the same four sizes and mixed rows. Only the catalogue module version in `index.html` changed to `?v=mitava1`. No worker changes were needed.
+- All 21 automated tests passed on Node 24. Compared 39 products against the base, with only this one added finish. Checked the UVs for all four widths in both orientations. Local Chromium tests under the Pages path at 1280×800 and 390×844 verified the selection link, texture loading, four Colormix swatches, switching back from grey, and the cart key. Inspected WebGL kerb and overhead views. Physical devices remain untested.
+
+### Previous release · EKO 200 and EKO 400 gravel
 
 Work on [codex/eko-gravel](https://github.com/dedebastard/brikers-kiemas/tree/codex/eko-gravel) started from the verified [edaa767 Pages deployment](https://github.com/dedebastard/brikers-kiemas/commit/edaa7677bd0a31cb15177e4d32414a390dd16d18) of [PR #28](https://github.com/dedebastard/brikers-kiemas/pull/28). Check the current PR head or merged Pages SHA before resuming. Follow the session checklist below in either Claude Code or Codex.
 
