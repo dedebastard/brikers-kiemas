@@ -2,7 +2,20 @@
 
 ## Resume here · 2026-12-16
 
-### Retro paving and joint sand
+### EKO 200 and EKO 400 gravel
+
+Work on [codex/eko-gravel](https://github.com/dedebastard/brikers-kiemas/tree/codex/eko-gravel) started from the verified [edaa767 Pages deployment](https://github.com/dedebastard/brikers-kiemas/commit/edaa7677bd0a31cb15177e4d32414a390dd16d18) of [PR #28](https://github.com/dedebastard/brikers-kiemas/pull/28). Check the current PR head or merged Pages SHA before resuming. Follow the session checklist below in either Claude Code or Codex.
+
+Open [EKO 200](https://dedebastard.github.io/brikers-kiemas/?product=garden200Modern&main=garden-grey&v=eko1) or [EKO 400](https://dedebastard.github.io/brikers-kiemas/?product=ekoGarden400&main=garden-grey&v=eko1) and select “Bortai iš arti”. The real product IDs are `garden200Modern` and `ekoGarden400`. Only permeable products use the new gravel. Other products retain the sand from PR #28.
+
+- `eco-fill.js` generates a seamless mixture of cool grey and warm gravel in colour and bump maps. These are shared, lazy 512 px textures with mipmaps. The bed sits 7.5 mm below the concrete. Additional instanced 3D pebbles taper out around the kerb close-up, keeping far views inexpensive. If adding another close camera, revisit its coverage. The sizes and tones are artistic rendering choices.
+- Short tufts have dark roots, lighter tips and a repeatable scatter. The house footprint and `garden.js` mould tests confine these and the stones to actual openings. The position checks use the pitch of each mould. If adding a third permeable model, add its own aperture profile.
+- `realistic-app.js` reuses the bed through finish swaps and disposes the instanced stone and grass buffers when switching away. Keep the two shared textures alive. `index.html` pins the entry, `garden.js` and `eco-fill.js` to `?v=eko1`. The paving worker and earlier release keys are unchanged.
+- [EKO tests](tests/eco-fill.test.mjs) exercise map reuse, real yard coverage, height limits, mould clearances and repeatability. Separately compared 100,000 points for each model against the previous opening mask at four margins. All classifications matched.
+- All 21 tests passed with Node 24 and `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs`. In Chromium with WebGL 2 and SwiftShader, the 1280×720 and 390×844 checks switched EKO products, all their finishes, the cart and Retro sand, then confirmed cleanup and restoration. Compared kerb views of both models and checked EKO 400 overhead. At 1024×768 the original entry point served locally under the Pages subpath loaded the versioned EKO modules, selected black EKO 400, kept two different kerbs in the cart and requested a WebGL frame. No quote was sent.
+- Next QA on physical phones should check frame time and grass visibility. This release adds one instanced draw for stones in the kerb view area. The measured yard has 1,229 such pebbles for EKO 200 and 5,561 for EKO 400. Camera views were tested at simulated screen sizes.
+
+### Previous release · Retro paving and joint sand
 
 Continue from the latest verified `main`. This change is on [codex/retro-joints](https://github.com/dedebastard/brikers-kiemas/tree/codex/retro-joints), based on the verified Pages deployment of [10622db](https://github.com/dedebastard/brikers-kiemas/commit/10622db71e65b433124733cfdcf48686b7007418) from [PR #27](https://github.com/dedebastard/brikers-kiemas/pull/27). If the branch is still open, check its head before resuming. After merge, check the Pages build and deploy jobs on the merge SHA and branch from that version or a newer verified head.
 
@@ -10,10 +23,10 @@ Open [Bermuda Retro Grey](https://dedebastard.github.io/brikers-kiemas/?product=
 
 - `colour-range.js` enables the existing five Retro finishes on Dekor 200 Modern, Prizma 6 Classic and Modern, Dekor 240 Classic, Bermuda 8 Classic and Victorian 6 Modern. No new texture files. A mix containing Retro uses worn geometry throughout, consistent with the earlier products. Pure standard finishes retain their original meshes.
 - `retro-stone.js` applies the existing 12 deterministic wear variants to each new product. The three- and six-sided profiles sample the same pits, fractures and edge spalls in local edge coordinates on a subdivided fan. Keep the corner locks, cut profiles, physical thickness and two reduced meshes. `pattern-placements.js` follows the existing hex column offsets and Bermuda CAD pitch. Each triangle has its own seed and retains its colour side. The Retro triangle is a procedural mould approximation. The original CAD profile still serves standard finishes.
-- `paving-joints.js` and `realistic-app.js` place a mineral sand layer 2–4.5 mm below the 60 mm top instead of 11 mm. Recess varies with bevel depth, wear, crown and relief. A shared, seeded texture supplies colour and bump with 1 mm texels and mipmaps. The kerb backing uses the existing 0.4 mm offset. Grass in the two permeable products is unchanged. Check the sand level when adding a mould with deeper relief.
+- `paving-joints.js` and `realistic-app.js` place a mineral sand layer 2–4.5 mm below the 60 mm top instead of 11 mm. Recess varies with bevel depth, wear, crown and relief. A shared, seeded texture supplies colour and bump with 1 mm texels and mipmaps. The kerb backing uses the existing 0.4 mm offset. At this checkpoint the two permeable products still had grass beds, superseded by the EKO work above. Check the sand level when adding a mould with deeper relief.
 - `index.html` pins the affected modules to `?v=retro2`. Module workers do not inherit import maps, so update the URLs from `paving-build-client.js` through the worker's dependency chain as well when revising those modules. Preserve the existing version keys for unchanged modules.
 
-### Checks for this release
+### Checks for PR #28
 
 - Run `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs` with the browser setup below. All 17 tests passed on Node 24, including [eight Retro checks](tests/retro.test.mjs). Also compare the nine Retro products against the catalogue whenever updating availability. The three earlier products' position and normal buffers matched the base commit byte for byte for all variants and levels at 5 mm joints.
 - Extra Chromium checks used WebGL 2 with SwiftShader. At 1280×720 and 390×844, all six products exposed five working Retro buttons. Swapping Retro tones reused geometry, returning to a plain colour rebuilt it, and both permeable products restored their grass. These are simulated viewports. Physical mobile GPU performance remains unmeasured.
@@ -21,7 +34,7 @@ Open [Bermuda Retro Grey](https://dedebastard.github.io/brikers-kiemas/?product=
 - Served the unmodified app under the Pages subpath locally on desktop and phone layouts. Confirmed the versioned worker, Victorian Retro Mercury, the two-kerb cart flow and WebGL frame requests. Captured a 16-sample Bermuda Retro Grey PNG with the studio download button. No live quote or analytics request was sent.
 - For future visual QA, compare the same product, finish and camera. Check the shaded kerb, sunlit sand, small surface pits and triangle pairs. Keep the 5 mm display joint and the actual product pitch independent. Any future fine tuning of sand tint or wear severity should use matching product photos.
 
-### Previous release
+### Previous release · PR #27
 
 The release from [codex/kiemas-continuity](https://github.com/dedebastard/brikers-kiemas/tree/codex/kiemas-continuity) combines [cart fixes](https://github.com/dedebastard/brikers-kiemas/commit/cfdc055db2d9eff8cfac4e8b080d6b630a578c4d) with [daylight, planting and progressive rendering](https://github.com/dedebastard/brikers-kiemas/commit/81a4ee351d96a025876c9f06f0193dc43b04d728). The previous Pages checkpoint on `main` was [4f5420b](https://github.com/dedebastard/brikers-kiemas/commit/4f5420b8da0aa4d83ace6ffca5c012d5d0e29f76). For subsequent sessions check the current `main` and its Pages deployment status before branching.
 
