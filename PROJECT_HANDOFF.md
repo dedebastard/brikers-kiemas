@@ -2,7 +2,9 @@
 
 ## Resume here · 2026-12-16
 
-Use the tip of [codex/kiemas-continuity](https://github.com/dedebastard/brikers-kiemas/tree/codex/kiemas-continuity) for the daylight and planting work. Its previous checkpoint was [cfdc055](https://github.com/dedebastard/brikers-kiemas/commit/cfdc055db2d9eff8cfac4e8b080d6b630a578c4d) with the cart fixes. The branch started from [4f5420b](https://github.com/dedebastard/brikers-kiemas/commit/4f5420b8da0aa4d83ace6ffca5c012d5d0e29f76) on `main`, which includes [PR #26](https://github.com/dedebastard/brikers-kiemas/pull/26) and passed GitHub Pages build and deployment checks. Check branch heads again before editing. Pages on main will not show the branch changes.
+The release from [codex/kiemas-continuity](https://github.com/dedebastard/brikers-kiemas/tree/codex/kiemas-continuity) combines [cart fixes](https://github.com/dedebastard/brikers-kiemas/commit/cfdc055db2d9eff8cfac4e8b080d6b630a578c4d) with [daylight, planting and progressive rendering](https://github.com/dedebastard/brikers-kiemas/commit/81a4ee351d96a025876c9f06f0193dc43b04d728). The previous Pages checkpoint on `main` was [4f5420b](https://github.com/dedebastard/brikers-kiemas/commit/4f5420b8da0aa4d83ace6ffca5c012d5d0e29f76). For subsequent sessions check the current `main` and its Pages deployment status before branching.
+
+[Open the published Mercury selection](https://dedebastard.github.io/brikers-kiemas/?product=dekor240Comfort&main=dekor240-comfort-mercury&v=81a4ee3). On release, `index.html` requests the changed JavaScript modules using `?v=81a4ee3` so cached copies of the old camera and cart cannot mix with the new entry point. For future releases update the affected URLs in the import map and the module script together. Verify the Pages build and deployment for the merged commit, then check the live app.
 
 ### Start a Claude Code or Codex session
 
@@ -43,6 +45,8 @@ Use the tip of [codex/kiemas-continuity](https://github.com/dedebastard/brikers-
 | Integration | `selectionSnapshot()` feeds `studio-services.js` and `window.BrikersStudio`. The local cart uses `brikers-cart-v1` with separate paving and kerb keys. In host mode `embed-bridge.js` forwards both current lines to the parent via `cart:add`. Preserve the v1 payload and check GA consent before sending events. |
 
 ## Validation
+
+- For the Pages release, served the app under `/brikers-kiemas/` locally with the published selection link. At desktop and mobile widths all seven changed JS files loaded with the same version. Both runs initialized Mercury, added a second kerb without duplicating paving and requested a WebGL frame. One parallel run of the mock quote retry test timed out waiting for the success view. Three consecutive full runs with `node --test --test-concurrency=1 tests/beauty.test.cjs tests/cart.test.cjs tests/garden.test.mjs` passed. No live quote was sent.
 
 - Run `node --test tests/beauty.test.cjs tests/cart.test.cjs tests/garden.test.mjs` with Node 22.15+ or 24 and the browser setup below. All nine checks passed on Node 24. The four garden tests use the vendored Three.js modules to check all seven kerb profiles, projected leaf centres in the 3.3 × 2.6 m overhead comparison area, repeatable placement, shadow depth and framing at 12 canvas sizes from 320×600 to 3840×1080.
 - Compared all 607 files from the base checkout against GitHub blob IDs. The base tree is `0f66776843d9e3bcde4b5e56615aeec4b55b88f2`. Confirmed 39 products appear exactly once across six categories. Each of the 116 product and pattern pairs has a label and thumbnail.

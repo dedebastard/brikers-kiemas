@@ -13,7 +13,21 @@
   <link rel="stylesheet" href="./mobile.css">
   <link rel="stylesheet" href="./cart.css">
   <script src="./studio-config.js"></script>
-  <script type="importmap">{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/","three/examples/jsm/":"./vendor/"}}</script>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three.module.js",
+        "three/addons/": "./vendor/",
+        "three/examples/jsm/": "./vendor/",
+        "./beauty-render.js": "./beauty-render.js?v=81a4ee3",
+        "./cart.js": "./cart.js?v=81a4ee3",
+        "./garden-beds.js": "./garden-beds.js?v=81a4ee3",
+        "./house-light.js": "./house-light.js?v=81a4ee3",
+        "./planting.js": "./planting.js?v=81a4ee3",
+        "./scene-quality.js": "./scene-quality.js?v=81a4ee3"
+      }
+    }
+  </script>
 </head>
 <body>
   <header class="topbar">
@@ -144,6 +158,6 @@
     </div>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./realistic-app.js"></script>
+  <script type="module" src="./realistic-app.js?v=81a4ee3"></script>
 </body>
 </html>
