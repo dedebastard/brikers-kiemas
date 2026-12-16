@@ -372,6 +372,13 @@ export function createGardenBeds({mulchTexture=null}={}){
   plantBed(meadowPlaced,{polygon:MEADOW,seed:991,margin:.04,
     allow:(x,z)=>z>2.95+.25*noise(x*1.4,1.7,9)&&z<3.85+.35*noise(x*1.1,6.2,4),
     depth:(x,z)=>4.1-z,kinds:[['lavender',0,.6,1],['catmint',0,.7,.8],['salvia',.4,1.3,.7],['coneflower',.5,1.3,.8]]});
+  // A curved border behind the mown strip. Leave the sightline along the kerb
+  // open, with seed heads behind the lower pink flowers and catmint.
+  plantBed(meadowPlaced,{polygon:MEADOW,seed:6215,margin:.12,spacing:.72,
+    allow:(x,z)=>z>4.1&&z<7.7&&x<6.45+.35*Math.sin(2.4*z)&&Math.hypot(x-5.16,z-4.85)>.32,
+    depth:(x,z)=>6.45+.35*Math.sin(2.4*z)-x,kinds:[
+      ['catmint',0,.32,1],['geranium',0,.36,.8],['coneflower',.22,.84,1.15],
+      ['fountainGrass',.5,1.2,.9],['featherReed',.85,2.4,1.2]]});
 
   const material=plantMaterial(),group=new T.Group(),meadowGroup=new T.Group();
   const geometries=Object.fromEntries(Object.entries(KINDS).map(([kind,{build,variants}],k)=>
@@ -391,9 +398,6 @@ export function createGardenBeds({mulchTexture=null}={}){
     });
   }
   addInstances(placed,group);addInstances(meadowPlaced,meadowGroup);
-  // The meadow's blades take no shadows, and on the drive the drifts' shadows would fall
-  // across the kerb view: the drifts cast none.
-  meadowGroup.traverse(o=>{if(o.isMesh)o.castShadow=false;});
   const mulch=new T.MeshStandardMaterial({color:0x4a3c33,map:mulchTexture,roughness:1});
   group.add(mulchBed(NOTCH,mulch),mulchBed(WALK_BED,mulch));
   group.name='Flower beds';meadowGroup.name='Meadow flower drifts';

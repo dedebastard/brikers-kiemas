@@ -15,7 +15,7 @@ import {createGarageDaylight, enableGarageDaylight, loadGarageDaylight} from './
 import {createGarageTufts} from './garage-grass.js';
 import {enableStandardTone} from './standard-tone.js';
 import {enableColourmixGrain, loadColourmixGrain} from './colourmix-grain.js';
-import { scenePixelRatio, SCENE_QUALITY, fitHouseShadows } from './scene-quality.js';
+import { scenePixelRatio, SCENE_QUALITY, fitHouseShadows, perspectiveView, TALL_VIEW, WIDE_VIEW } from './scene-quality.js';
 import { loadTestHouse, makeTestHouseSand } from './test-house.js';
 import { createPavingBuilder } from './paving-build-client.js';
 import { IA_COLORS } from './ia-profile.js';
@@ -1025,52 +1025,6 @@ function updatePavingShadows(){
   paving?.traverse(mesh=>{if(mesh.isMesh)mesh.castShadow=cast;});
 }
 
-// "Bendras vaizdas". Wide screens show the house in three-quarter view with the drive
-// filling the lower half. Tall screens (tablets, phones, narrow windows) turn toward
-// the garage drive, so the garage stays whole and the paving stays close; very
-// narrow ones step back a little. Shapes in between blend the two views.
-const WIDE_VIEW={position:[15.15,3.3,11.75],target:[9.05,.62,.65]};
-const TALL_VIEW={position:[16.15,3.7,14.37],target:[10.55,.65,.77]};
-// Wider screens see further right, past the house's back corner to the lawn behind the
-// garage. They turn the camera left (about the vertical) until the first ground points of
-// that lawn (measured from phone to ultra-wide shapes) lie just outside the right edge.
-// Turned so, the widest ones would show the open far end of the kerbside bed in the
-// bottom-left corner; there the lens narrows until that end lies outside too.
-const RIGHT_LAWN=[[12.6,-15.2],[12.9,-14.2],[13,-13.4],[12.8,-13]],BED_END=[[4.79,10.07],[8.8,10.07]];
-function perspectiveView(aspect){
-  const blend=THREE.MathUtils.smoothstep(aspect,.72,1.3);
-  const target=new THREE.Vector3(...TALL_VIEW.target).lerp(new THREE.Vector3(...WIDE_VIEW.target),blend);
-  const offset=new THREE.Vector3(...TALL_VIEW.position).lerp(new THREE.Vector3(...WIDE_VIEW.position),blend).sub(target);
-  offset.multiplyScalar(aspect<.72?Math.pow(.72/aspect,.75):1);
-  const position=target.clone().add(offset),up=new THREE.Vector3(0,1,0);
-  const probe=new THREE.PerspectiveCamera(42,aspect,.025,250),point=new THREE.Vector3(),margin=.012;
-  const lawn=RIGHT_LAWN.map(([x,z])=>new THREE.Vector3(x,.06,z));
-  const [[x0,z0],[x1,z1]]=BED_END,bedEnd=Array.from({length:9},(_,i)=>new THREE.Vector3(x0+(x1-x0)*i/8,0,z0+(z1-z0)*i/8));
-  const look=(fov,yaw)=>{
-    probe.fov=fov;probe.updateProjectionMatrix();probe.position.copy(position);
-    probe.lookAt(target.clone().sub(position).applyAxisAngle(up,yaw).add(position));probe.updateMatrixWorld();
-  };
-  const lawnShows=(fov,yaw)=>{look(fov,yaw);return lawn.some(p=>point.copy(p).project(probe).x<1+margin);};
-  // The smallest left turn that hides the lawn (none if it is out of view already).
-  const turn=fov=>{
-    if(!lawnShows(fov,0))return 0;
-    let low=0,high=.6;
-    for(let i=0;i<20;i++){const mid=(low+high)/2;if(lawnShows(fov,mid))low=mid;else high=mid;}
-    return high;
-  };
-  const bedShows=fov=>{look(fov,turn(fov));
-    return bedEnd.some(p=>{point.copy(p).project(probe);return point.x>-1-margin&&point.y>-1-margin;});};
-  let fov=42;
-  if(bedShows(fov)){
-    let low=30,high=42;
-    for(let i=0;i<16;i++){const mid=(low+high)/2;if(bedShows(mid))high=mid;else low=mid;}
-    fov=low;
-  }
-  const yaw=turn(fov);
-  target.sub(position).applyAxisAngle(up,yaw).add(position);
-  return {target,offset:position.sub(target),fov};
-}
-
 function setCamera(presetName,force=false) {
   const preset=testHouse?.info.presets[presetName];if(!preset)return;
   if(!force&&presetName===state.camera)return;
@@ -1409,11 +1363,14 @@ async function init() {
   afternoonSky(outdoorHDR,Math.asin(sourceSun.y),sunElevation);
   yardScene.environment=outdoorHDR;yardScene.environmentIntensity=.60;
   yardScene.background=backdrop;yardScene.backgroundIntensity=BACKDROP_SCALE;yardScene.backgroundBlurriness=0;
-  yardScene.environmentRotation.y=yardScene.backgroundRotation.y=environmentYaw;
+  yardScene.environmentRotation.y=environmentYaw;
+  // The near trees are modelled in 3D. Frame the distant tree line and sky
+  // behind them, keeping the HDR reflections aligned with the actual light.
+  yardScene.backgroundRotation.y=environmentYaw+THREE.MathUtils.degToRad(116);
 
   camera=new THREE.PerspectiveCamera(42,1,.08,250);
   controls = { target: new THREE.Vector3(), update() { camera.lookAt(this.target); return false; } };
-  const sun=new THREE.DirectionalLight('#ffdfb2',2.55);sun.radius=.075;
+  const sun=new THREE.DirectionalLight('#ffe5bf',2.55);sun.radius=.075;
   const horizontal=Math.cos(sunElevation);
   sun.position.set(horizontal*Math.cos(desiredAzimuth),Math.sin(sunElevation),horizontal*Math.sin(desiredAzimuth)).multiplyScalar(36).add(new THREE.Vector3(6,0,0));
   sun.castShadow=true;sun.shadow.autoUpdate=false;
@@ -1423,6 +1380,9 @@ async function init() {
   // Sun and sky light balanced like the path-traced reference: the HDR sun shines
   // through the shadow-casting light, and window interiors get little sky light.
   separateSunFromSky(yardScene,sun,outdoorHDR);
+  // Lift the open-sky fill under leaves and eaves once the solar disc has
+  // been removed from the HDR. Keep the direct light independent of this lift.
+  yardScene.environmentIntensity=.73;
   dimInteriors(testHouse.root,yardScene);
   yardLight={sun,sunElevation,source:yardScene.environment,albedo:null,texture:null};
   mainMaterial=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.9,metalness:0});

@@ -49,7 +49,7 @@ function bladeLight(fragmentShader){
         float meadowThrough=saturate(-dot(geometryNormal,directLight.direction));
         reflectedLight.directDiffuse+=meadowThrough*directLight.color*BRDF_Lambert(material.diffuseColor)*vec3(.62,.66,.30);
       #endif
-      float meadowShade=mix(.45,1.0,smoothstep(.05,.95,meadowHeight));
+      float meadowShade=mix(.56,1.0,smoothstep(.05,.86,meadowHeight));
       reflectedLight.directDiffuse*=meadowShade;reflectedLight.directSpecular*=meadowShade;
       reflectedLight.indirectDiffuse*=meadowShade;reflectedLight.indirectSpecular*=meadowShade;`);
 }
@@ -84,7 +84,7 @@ const CLUMP_BASES=[[0,0],[.3,.12],[-.26,.2],[.1,-.31],[-.3,-.16]];
 // on average as a bent one. Each clump is tinted by one of the shades, and drier where
 // the slow patches are pale.
 const MEADOW_BLADE={base:[.39,.45,.26],middle:[.83,.92,.65],tip:[1,.97,.73],spike:[.5,.58,.34]};
-const MEADOW_SHADES=[0x61753c,0x677e42,0x718544,0x89934c,0x586b38,0x9a985c],MEADOW_DRY=0xa29a5e;
+const MEADOW_SHADES=[0x61863c,0x6d9346,0x7b9d44,0x91aa52,0x557c3a,0x8c9f53],MEADOW_DRY=0xadac6d;
 // flat: all five blades single triangles (5 triangles), for clumps only seen from afar.
 function createClump({base,middle,tip,spike:spikeBase}=MEADOW_BLADE,flat=false){
   const blade=new T.BufferGeometry();
@@ -129,7 +129,7 @@ export function createMeadow(groundTexture=null) {
       meadowHeight=position.y;
       float phase=dot(instanceMatrix[3].xz,vec2(.9,.45));
       transformed.x+=.085*position.y*position.y*(sin(meadowTime*1.6+phase)-sin(phase));`);
-    shader.fragmentShader=bladeLight(shader.fragmentShader);
+    shader.fragmentShader=bladeLight(cheapBladeShadow(shader.fragmentShader));
   };
   material.customProgramCacheKey=()=>'meadow-blade-shade-through';
   const clump=createClump();
@@ -160,10 +160,14 @@ export function createMeadow(groundTexture=null) {
     grass.computeBoundingSphere();
   }
   placeBlades(.05);
-  // The sun shines from the lawn side, so the house and trees cast no shadow on the bed.
-  // Skipping the soft shadow lookup makes the denser blades cheaper to draw than the old ones.
-  grass.receiveShadow=false;grass.name='Meadow blades';group.name='Kerbside meadow';
+  // Flowers and the trees beyond the drive now shade the meadow as well as the soil.
+  grass.receiveShadow=true;grass.name='Meadow blades';group.name='Kerbside meadow';
   group.position.y=.065;group.add(grass);
+  // An airy multi-stem tree on the grass island. Keep its roots and lower
+  // branches back from both kerbs and away from the entrance walk.
+  const island=createTrees([[5.16,4.85,3.55],[5.25,4.8,2.52,.46],[5.06,4.9,2.02,-.35]],524,44);
+  island.name='Meadow tree';
+  group.add(island);
   let fitted=.05;
   return {group,setTime(seconds){time.value=seconds;},
     fitKerb(kerbDepth){if(Math.abs(kerbDepth-fitted)>1e-6){fitted=kerbDepth;placeBlades(kerbDepth);}}};
@@ -278,7 +282,7 @@ export function createLawn({views,lowViews=[],exclude=()=>false,density=1}){
 // the lit blades carry the colour; past them it is the whole lawn, lighter. Far away the
 // tile would repeat in rows, so its mean colour takes over there, with slow mown patches.
 // near, far: mean albedo there (linear); mean: the texture's own mean (linear).
-export function enableLawnGround(material,views,{mean,near=[.014,.019,.0035],far=[.038,.056,.0055]}){
+export function enableLawnGround(material,views,{mean,near=[.025,.045,.009],far=[.047,.082,.013]}){
   const compile=material.onBeforeCompile,key=material.customProgramCacheKey();
   const uniforms={lawnViews:{value:views.map(v=>new T.Vector3(...v))},
     lawnNear:{value:new T.Vector3(...near.map((v,i)=>v/mean[i]))},
@@ -313,10 +317,25 @@ export function enableLawnGround(material,views,{mean,near=[.014,.019,.0035],far
   return uniforms;
 }
 
-// Leaves per twig cluster: enough for a full crown, as in a summer garden.
-const LEAVES=84;
 export function createGarden() {
-  const random=generator(8517),group=new T.Group(),branches=[],clusters=[];
+  // Keep the original trees and random sequence independent of the two looser
+  // crowns beyond the drive. The last two perimeter trees frame the wide view.
+  const garden=createTrees([[-16.5,1.2,8.2],[-7.0,-18,9],[15.9,-6.2,7.0],[-1.6,3.7,4.75],[-5,3.9,1.35],[-8,4.5,1.55],[18.7,1.1,1.7],[-23,-3,10.5],[-26,8.5,9]],8517,84);
+  garden.name='Perimeter planting';
+  // At 30 degrees of elevation, a leaf 5 m high casts its shadow about 8.7 m
+  // away. Keep the centre of the drive clear for comparing finishes.
+  const verge=createTrees([[1.3,15.65,5.85],[10.45,13.5,5.6]],3476,35);
+  verge.name='Driveway trees';
+  garden.add(verge);
+  // A taller tree behind the walk breaks up the sun on the upper facade.
+  const canopy=createTrees([[-3.65,12.8,8.35,0,8.1]],814,28);
+  canopy.name='Tall garden tree';
+  garden.add(canopy);
+  return garden;
+}
+
+function createTrees(trees,seed,leavesPerCluster) {
+  const random=generator(seed),group=new T.Group(),branches=[],clusters=[];
   const up=new T.Vector3(0,1,0);
   function branch(start,end,r1,r2){
     const direction=end.clone().sub(start);
@@ -325,9 +344,9 @@ export function createGarden() {
     g.applyMatrix4(new T.Matrix4().compose(start.clone().lerp(end,.5),q,new T.Vector3(1,1,1)));
     branches.push(g);
   }
-  // The last two stand far left, behind the lawn: wide views see them against the sky.
-  for(const [x,z,h] of [[-16.5,1.2,8.2],[-7.0,-18,9],[15.9,-6.2,7.0],[-1.6,3.7,4.75],[-5,3.9,1.35],[-8,4.5,1.55],[18.7,1.1,1.7],[-23,-3,10.5],[-26,8.5,9]]){
-    const base=new T.Vector3(x,0,z),top=base.clone().add(new T.Vector3(.03*h,.77*h,-.02*h));
+  for(const [x,z,h,lean=0,clearStem=0] of trees){
+    const base=new T.Vector3(x,clearStem,z),top=base.clone().add(new T.Vector3(.03*h+lean,.77*h,-.02*h));
+    if(clearStem)branch(new T.Vector3(x-.6,0,z+.25),base,.031*h,.021*h);
     branch(base,top,.021*h,.006*h);
     for(let j=0;j<19;j++){
       const az=j*2.39996+random()*.42,f=j/19;
@@ -348,16 +367,25 @@ export function createGarden() {
   const leaf=new T.BufferGeometry();
   leaf.setAttribute('position',new T.Float32BufferAttribute([0,0,-.65,-.36,.07,-.1,0,.15,.12,.36,.04,-.1,.02,0,.70],3));
   leaf.setIndex([0,2,1,0,3,2,1,2,4,2,3,4]);leaf.computeVertexNormals();
-  const leaves=new T.InstancedMesh(leaf,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.82}),clusters.length*LEAVES);
+  const leaves=new T.InstancedMesh(leaf,new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.82}),clusters.length*leavesPerCluster);
+  // Light through a leaf comes from the same shadowed sun as the front face.
+  leaves.material.onBeforeCompile=shader=>{
+    shader.fragmentShader=shader.fragmentShader.replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+      #if NUM_DIR_LIGHTS > 0
+        float throughLeaf=saturate(-dot(geometryNormal,directLight.direction));
+        reflectedLight.directDiffuse+=throughLeaf*directLight.color*BRDF_Lambert(material.diffuseColor)*vec3(.46,.59,.22);
+      #endif`);
+  };
+  leaves.material.customProgramCacheKey=()=>'garden-leaf-transmission';
   leaf.setAttribute('color',new T.Float32BufferAttribute([.68,.73,.63,.83,.89,.79,1,1,1,.91,.94,.83,.90,.93,.78],3));
   const m=new T.Object3D(),v=new T.Vector3(),color=new T.Color(),shades=[0x536735,0x667b3d,0x789047,0x89994b,0x596e38];
   let i=0;
-  for(const {tip,r,h} of clusters)for(let k=0;k<LEAVES;k++){
+  for(const {tip,r,h} of clusters)for(let k=0;k<leavesPerCluster;k++){
     v.set(random()-.5,random()-.5,random()-.5).normalize().multiplyScalar(Math.cbrt(random())*r);
     m.position.copy(tip).add(v);m.rotation.set(random()*2-.8,random()*Math.PI*2,random()*2-1);
     m.scale.setScalar((.015+.017*random())*h);m.updateMatrix();leaves.setMatrixAt(i,m.matrix);
     leaves.setColorAt(i++,color.setHex(shades[Math.floor(random()*shades.length)]).multiplyScalar(.82+random()*.32));
   }
-  leaves.castShadow=leaves.receiveShadow=true;group.add(leaves);group.name='Perimeter planting';
+  leaves.castShadow=leaves.receiveShadow=true;group.add(leaves);
   return group;
 }

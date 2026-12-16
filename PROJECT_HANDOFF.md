@@ -1,0 +1,64 @@
+# BRIKERS 3D paving configurator
+
+## Resume here · 2026-12-16
+
+The release from [codex/kiemas-continuity](https://github.com/dedebastard/brikers-kiemas/tree/codex/kiemas-continuity) combines [cart fixes](https://github.com/dedebastard/brikers-kiemas/commit/cfdc055db2d9eff8cfac4e8b080d6b630a578c4d) with [daylight, planting and progressive rendering](https://github.com/dedebastard/brikers-kiemas/commit/81a4ee351d96a025876c9f06f0193dc43b04d728). The previous Pages checkpoint on `main` was [4f5420b](https://github.com/dedebastard/brikers-kiemas/commit/4f5420b8da0aa4d83ace6ffca5c012d5d0e29f76). For subsequent sessions check the current `main` and its Pages deployment status before branching.
+
+[Open the published Mercury selection](https://dedebastard.github.io/brikers-kiemas/?product=dekor240Comfort&main=dekor240-comfort-mercury&v=81a4ee3). On release, `index.html` requests the changed JavaScript modules using `?v=81a4ee3` so cached copies of the old camera and cart cannot mix with the new entry point. For future releases update the affected URLs in the import map and the module script together. Verify the Pages build and deployment for the merged commit, then check the live app.
+
+### Start a Claude Code or Codex session
+
+1. Read this file, [INTEGRACIJA.md](INTEGRACIJA.md) and the user's latest brief. Keep the interface and user-facing updates in Lithuanian.
+2. Run `git status --short --branch`, `git fetch origin --prune` and `git log -8 --oneline --decorate origin/main`. Check GitHub for open PRs and their head SHAs. If continuing an open PR, use its latest branch and inspect its diff. For separate work create a new branch from current verified main. Keep any local edits safe. Coordinate before two tools change the same branch.
+3. Serve the repository root with `python3 -m http.server 8000 --bind 127.0.0.1`. Open http://127.0.0.1:8000/ with WebGL 2 enabled. Runtime modules, textures and models are already in this tree. Earlier export instructions referring to a dist directory or a build step describe a different snapshot.
+4. Test the affected flow, run the checks below, then update this file before committing. Record the base commit, branch or PR, decisions, checks actually run and any gaps. Use the PR or `git rev-parse HEAD` for the latest commit ID. Hand off the branch and pending work to the next session.
+
+## Completed on this branch
+
+### Garden daylight and framing
+
+- The reference is a sunny landscaped yard with dappled light along the walk. The supplied house, paving layout, catalogue, textures, materials and saved choices remain in use. Open [the comparison selection](http://127.0.0.1:8000/?product=dekor240Comfort&main=dekor240-comfort-mercury) on the local server. The first-time default remains grey Victorian.
+- Adjusted the responsive perspective camera to show more of the house and sky. On screens wider than 1.8:1 the camera aims lower to keep the near corner of the comparison area in view. The camera fit now lives in `scene-quality.js` with the shadow fit. The camera positions still feed the stone and lawn level of detail calculations. The visible backdrop uses a more distant section of the same panorama, rotated independently by 116°. The HDR environment still follows the physical sun for reflections. The sky fill rises from 0.60 to 0.73 after separating the solar disc. Subtle plaster variation reuses the existing roughness texture on painted walls.
+- Added seeded trees beyond the drive, a multi-stem tree on the grass island, and a curved bed of ornamental grasses and flowers. The island tree follows the soil level when kerb heights change. Grass now receives flower and canopy shadows. Leaves transmit some sunlight. The extra depth allowance for close shadows retains the same lateral resolution.
+- The new geometry uses the existing sun and progressive sky passes. Keep the centre of the overhead view open for product comparisons. No new asset downloads or runtime dependencies.
+
+### Progressive PNG
+
+- In `beauty-render.js`, read one full-resolution HDR texel per output pixel. Reject NaN and infinite samples before blending. Reuse the valid average on later frames. On a new capture, initialize invalid pixels from a horizontal neighbour or zero to avoid leaking the previous shot. The sample budget and tone mapping are unchanged.
+- The [WebGL regression](tests/beauty.test.cjs) deliberately submits invalid float values. It failed with the previous shader and passed with this version, including a fresh capture that reuses the same render target.
+
+### Cart
+
+- Fixed local cart detection for a change of kerb model or colour on an existing paving selection. The button checks both line keys. Adding the missing line focuses its quantity and reports just that addition to analytics. Repeating a complete selection opens the cart.
+- Kept the fractional part of quantities when using the plus and minus buttons. A 24,5 m² entry becomes 25,5 m² after one increment.
+- Made quote sending use one snapshot for the request body, the text and the successful lead totals. A late success clears only submitted lines whose key, addition time and quantity still match. Newly added or edited lines stay in the cart. A closed form reports the result via a toast.
+- Added [cart browser regressions](tests/cart.test.cjs) for the selection, decimal quantities, a delayed response, retry and host-owned cart behavior.
+
+## Architecture and decisions
+
+| Area | Live code and behavior |
+| --- | --- |
+| Entry | `index.html` loads `studio-config.js`, a Three.js import map and `realistic-app.js`. The latter owns selection, camera, rendering and the save flow. `realistic.html` and `mano-kiemas.html` redirect old links to the studio. |
+| Catalogue | `products.js`, `product-picker.js`, `colour-range.js`, `laying-patterns.js` and `assets/catalogue.json` feed the picker. Preserve product, colour, pattern and kerb IDs, URL parameters, texture scale and saved selections. |
+| Model and geometry | `test-house.js` loads `assets/brikers-test-house.glb` and its layout. The authored house and landscape stay in the scene. The paving builder uses `paving-build-client.js`, `paving-worker.js` and `paving-build.js` with a main-thread fallback and bounded cache. Reuse geometry for compatible finish swaps. Keep stale-result checks around async work. |
+| Rendering | `scene-quality.js` calculates overview framing and shadow bounds. Three.js WebGL draws the scene with HDR lighting, a baked backdrop and sun shadows. `realistic-light.js`, `sky-occlusion.js` and `house-light.js` handle lighting. The detailed preview uses ambient occlusion, lens processing and up to 16 accumulated still samples. `beauty-render.js` supports a separate progressive capture. `requestRender()` cancels that capture when the view changes. |
+| Integration | `selectionSnapshot()` feeds `studio-services.js` and `window.BrikersStudio`. The local cart uses `brikers-cart-v1` with separate paving and kerb keys. In host mode `embed-bridge.js` forwards both current lines to the parent via `cart:add`. Preserve the v1 payload and check GA consent before sending events. |
+
+## Validation
+
+- For the Pages release, served the app under `/brikers-kiemas/` locally with the published selection link. At desktop and mobile widths all seven changed JS files loaded with the same version. Both runs initialized Mercury, added a second kerb without duplicating paving and requested a WebGL frame. One parallel run of the mock quote retry test timed out waiting for the success view. Three consecutive full runs with `node --test --test-concurrency=1 tests/beauty.test.cjs tests/cart.test.cjs tests/garden.test.mjs` passed. No live quote was sent.
+
+- Run `node --test tests/beauty.test.cjs tests/cart.test.cjs tests/garden.test.mjs` with Node 22.15+ or 24 and the browser setup below. All nine checks passed on Node 24. The four garden tests use the vendored Three.js modules to check all seven kerb profiles, projected leaf centres in the 3.3 × 2.6 m overhead comparison area, repeatable placement, shadow depth and framing at 12 canvas sizes from 320×600 to 3840×1080.
+- Compared all 607 files from the base checkout against GitHub blob IDs. The base tree is `0f66776843d9e3bcde4b5e56615aeec4b55b88f2`. Confirmed 39 products appear exactly once across six categories. Each of the 116 product and pattern pairs has a label and thumbnail.
+- Run `git diff --check`, `node --check cart.js` and `node --test tests/cart.test.cjs`. The browser tests use the Node Playwright package and Chromium. Install them outside the published root if needed. One option is to run `npm install --prefix ../brikers-qa playwright` and `../brikers-qa/node_modules/.bin/playwright install chromium`, then `NODE_PATH=../brikers-qa/node_modules node --test tests/cart.test.cjs` from the repo on macOS or Linux. Set `CHROMIUM_PATH` to use an existing compatible executable. All four tests passed against headless Chromium with mocked requests.
+- The full studio initialized in Chromium at 1280×800 and 390×844. In both viewports a separate run with the render loop paused by the test harness passed the following flow. Add the default selection, close the cart, change QUADRO žemas to QUADRO 6 and add again. Expect one paving line and two kerbs, with focus on the new kerb. Adding the same combination again leaves three lines. These earlier checks cover cart behavior only.
+- Checked the WebGL scene in headless Chromium with SwiftShader. During tuning, switched from grey Victorian to Dekor 240 Comfort in Mercury and checked the perspective, kerb and overhead views without shader errors. Also checked the phone framing at 390×844 with a reduced bake budget in the test harness.
+- Used the download button on the Mercury selection at 1280×720 (920×660 canvas) for 16-sample PNGs before and after the changes, plus a kerb close-up after the camera refactor. The perspective position, target and field of view stayed identical through that refactor at 920×660 and 390×655. The first 120-second automation timeout was too short on the software renderer. Waiting for the render buffer resolved the timeout. No runtime quality limits were lowered.
+- The desktop “Gražus vaizdas” run did not report completion within 720 seconds while other software renders ran. A separate 768×740 run with a 768×551 canvas used the normal compact settings. The harness waited for GPU readback on each of the first six samples to measure completed work. The app selected 24 samples, saved a valid beauty PNG and reset the mode on switching to the overhead camera. Repeated the same capture after fixing the accumulator. The first export had 53 fully black pixels including small square artifacts on the wall and kerb. The final export had zero. On this software renderer the final counter reached 24 at 84.2 s from test start, with pixel readback finishing at 206.1 s. Check actual download completion on target devices. The counter alone measures submitted work.
+
+## Outstanding work
+
+- The authored model has a raised garage plinth. The lower edge of the opening is at roughly 0.45 m and the driveway is at 0.06 m. Confirm the intended threshold or grade with the model owner before changing the house or paving geometry.
+- [PR #19](https://github.com/dedebastard/brikers-kiemas/pull/19) describes a separate WordPress plugin. Confirm activation and delivery in an authorized staging environment. Browser tests here simulate the response. Treat the quote endpoint and GA settings as live.
+- [PR #26](https://github.com/dedebastard/brikers-kiemas/pull/26) reports 29 passing and 21 failing legacy checks in a separate workspace. Recover the matching source scripts and fixtures before using that suite as a release check. The current repository contains the published app at its root.
+- Profile the planting on a real phone, tablet and desktop GPU. Before camera culling, the garden, meadow and flower bed groups went from 689,449 to 798,497 triangles including instances. The subset casting shadows went from 341,990 to 527,990. These counts exclude the house, paving and outer lawn. Compare the three camera views, grass, kerb joints, shadows and the final beauty PNG. Record hardware, viewport, time to first frame, time to swap a finish and time to finish a capture before changing quality budgets.
