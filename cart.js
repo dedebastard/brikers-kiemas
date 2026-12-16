@@ -68,6 +68,12 @@ function lineItem(line) {
 function lineTitle(line) { return line.type === 'kerb' ? 'Bortai ' + line.kerb.name : line.product.name; }
 function lineUnit(line) { return line.unit === 'm2' ? 'm²' : 'm'; }
 
+function totals(lines) {
+  const paving = lines.filter(l => l.type === 'paving').reduce((sum, l) => sum + l.quantity, 0);
+  const kerbs = lines.filter(l => l.type === 'kerb').reduce((sum, l) => sum + l.quantity, 0);
+  return { paving: number(paving), kerbs: number(kerbs) };
+}
+
 export function cartText(lines, date = new Date()) {
   const out = ['BRIKERS · KREPŠELIS', 'Sudaryta: ' + date.toISOString().slice(0, 10), ''];
   lines.forEach((line, index) => {
@@ -84,8 +90,7 @@ export function cartText(lines, date = new Date()) {
     if (line.link) out.push(`   Peržiūra: ${line.link}`);
     out.push('');
   });
-  const paving = lines.filter(l => l.type === 'paving').reduce((sum, l) => sum + l.quantity, 0);
-  const kerbs = lines.filter(l => l.type === 'kerb').reduce((sum, l) => sum + l.quantity, 0);
+  const { paving, kerbs } = totals(lines);
   out.push(`Iš viso: trinkelių ${formatQuantity(paving)} m², bortų ${formatQuantity(kerbs)} m.`);
   return out.join('\n');
 }
@@ -102,7 +107,7 @@ function readStored() {
 export function createCart({ bridge, analytics, getSelection, toast = () => {} }) {
   const lines = readStored();
   const defaults = { pavingM2: 10, kerbM: 10, ...(config().cartDefaults || {}) };
-  let enabled = false, opener = null, clearArmed = 0;
+  let enabled = false, opener = null, clearArmed = 0, addedTimer;
 
   const hostCart = () => bridge.embedded && bridge.host.cart === 'host';
 
@@ -211,7 +216,9 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
 
   function renderInCart() {
     const selection = enabled ? getSelection() : null;
-    const inCart = !!selection && !hostCart() && lines.some(line => line.key === pavingKey(selection));
+    const inCart = !!selection && !hostCart() && [pavingKey(selection), kerbKey(selection)]
+      .every(key => lines.some(line => line.key === key));
+    if (!inCart && !hostCart()) addButton.classList.remove('just-added');
     addButton.classList.toggle('in-cart', inCart);
     if (!addButton.classList.contains('just-added'))
       addButton.innerHTML = (inCart ? ICONS.check + '<span>Krepšelyje</span>' : ICONS.add + '<span>Į krepšelį</span>');
@@ -257,7 +264,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
       const step = (delta, label, symbol) => {
         const button = el('button', 'cart-step', symbol);
         button.type = 'button'; button.setAttribute('aria-label', label);
-        button.addEventListener('click', () => setQuantity(Math.round(line.quantity) + delta));
+        button.addEventListener('click', () => setQuantity(line.quantity + delta));
         return button;
       };
       qty.append(step(-1, 'Sumažinti kiekį', '−'), input, el('span', 'cart-unit', lineUnit(line)), step(1, 'Padidinti kiekį', '+'));
@@ -272,8 +279,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
   }
 
   function renderTotals() {
-    const paving = lines.filter(l => l.type === 'paving').reduce((sum, l) => sum + l.quantity, 0);
-    const kerbs = lines.filter(l => l.type === 'kerb').reduce((sum, l) => sum + l.quantity, 0);
+    const { paving, kerbs } = totals(lines);
     drawer.querySelector('.cart-totals').textContent = `Trinkelės: ${formatQuantity(paving)} m² · Bortai: ${formatQuantity(kerbs)} m`;
     drawer.querySelector('.cart-quote-open').hidden = !quoteEndpoint() && !quoteEmail();
     drawer.querySelector('[data-cart-action="download"]').classList.toggle('primary', !!drawer.querySelector('.cart-quote-open').hidden);
@@ -295,6 +301,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
   async function submitQuote(event) {
     event.preventDefault();
     if (sending) return;
+    if (!lines.length) { quoteError('Krepšelis tuščias.'); return; }
     const field = name => String(form.elements[name].value || '').trim();
     const contact = { name: field('name'), email: field('email'), phone: field('phone'), place: field('place'), comment: field('comment') };
     if (!contact.name) { quoteError('Įrašykite vardą.'); form.elements.name.focus(); return; }
@@ -303,6 +310,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
     if (!form.elements.agree.checked) { quoteError('Pažymėkite sutikimą, kad galėtume su jumis susisiekti.'); form.elements.agree.focus(); return; }
     quoteError('');
     sending = true;
+    const submitted = payload();
     const submit = form.querySelector('.cart-submit');
     submit.disabled = true; submit.textContent = 'Siunčiama…';
     try {
@@ -310,20 +318,31 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
         method: 'POST',
         // text/plain: paprasta užklausa be CORS išankstinio patikrinimo; serveris skaito JSON iš teksto.
         headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
-        body: JSON.stringify({ ...contact, website: field('website'), cart: payload(), text: cartText(lines), page: location.href, language: document.documentElement.lang || 'lt' })
+        body: JSON.stringify({ ...contact, website: field('website'), cart: submitted, text: cartText(submitted.items), page: location.href, language: document.documentElement.lang || 'lt' })
       });
       const result = await response.json().catch(() => ({}));
       if (!response.ok || !result.ok) throw new Error(result.message || 'HTTP ' + response.status);
-      const paving = lines.filter(l => l.type === 'paving').reduce((sum, l) => sum + l.quantity, 0);
-      const kerbs = lines.filter(l => l.type === 'kerb').reduce((sum, l) => sum + l.quantity, 0);
-      analytics.track('generate_lead', { lead_source: 'kiemo_studija', item_count: lines.length, paving_m2: number(paving), kerb_m: number(kerbs) });
-      lines.splice(0);
+      const { paving, kerbs } = totals(submitted.items);
+      analytics.track('generate_lead', { lead_source: 'kiemo_studija', item_count: submitted.items.length, paving_m2: paving, kerb_m: kerbs });
+      // Atsakymo laukiant krepšelis gali būti papildytas ar pakeistas ir kitoje kortelėje.
+      const sent = new Map(submitted.items.map(line => [line.key, line]));
+      const remaining = lines.filter(line => {
+        const original = sent.get(line.key);
+        return !original || line.addedAt !== original.addedAt || line.quantity !== original.quantity;
+      });
+      lines.splice(0, lines.length, ...remaining);
       persist(); form.reset(); render();
-      setView('sent');
-      drawer.querySelector('.cart-sent-close').focus({ preventScroll: true });
+      if (!drawer.hidden && view === 'quote') {
+        setView('sent');
+        drawer.querySelector('.cart-sent-close').focus({ preventScroll: true });
+      } else {
+        toast('Užklausa išsiųsta.');
+      }
     } catch (error) {
       console.error(error);
-      quoteError(quoteEmail() ? `Nepavyko išsiųsti. Bandykite dar kartą arba parašykite ${quoteEmail()}.` : 'Nepavyko išsiųsti. Patikrinkite ryšį ir bandykite dar kartą.');
+      const message = quoteEmail() ? `Nepavyko išsiųsti. Bandykite dar kartą arba parašykite ${quoteEmail()}.` : 'Nepavyko išsiųsti. Patikrinkite ryšį ir bandykite dar kartą.';
+      if (!drawer.hidden && view === 'quote') quoteError(message);
+      else toast(message);
     } finally {
       sending = false; submit.disabled = false; submit.textContent = 'Siųsti užklausą';
     }
@@ -345,7 +364,8 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
   function flashAdded() {
     addButton.classList.add('just-added');
     addButton.innerHTML = ICONS.check + '<span>Pridėta</span>';
-    setTimeout(() => { addButton.classList.remove('just-added'); renderInCart(); }, 1600);
+    clearTimeout(addedTimer);
+    addedTimer = setTimeout(() => { addButton.classList.remove('just-added'); renderInCart(); }, 1600);
     openButton.classList.remove('bump'); void openButton.offsetWidth; openButton.classList.add('bump');
   }
 
@@ -363,14 +383,14 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
       toast(`Į krepšelį: ${selection.product.name} · ${paving.colours.map(c => c.name).join(' + ')}`);
       return;
     }
-    if (lines.some(line => line.key === paving.key)) { open(paving.key); return; }
     const added = [paving, kerb].filter(line => !lines.some(existing => existing.key === line.key));
+    if (!added.length) { open(paving.key); return; }
     lines.push(...added);
     persist();
     analytics.track('add_to_cart', { ...params, items: added.map(lineItem) });
     flashAdded();
     render();
-    open(paving.key);
+    open(added[0].key);
   }
 
   function trapFocus(event) {
@@ -462,10 +482,7 @@ export function createCart({ bridge, analytics, getSelection, toast = () => {} }
     }
     analytics.track('configurator_cart_export', { method: action, item_count: lines.length });
   });
-  addButton.addEventListener('click', () => {
-    if (addButton.classList.contains('in-cart')) open(pavingKey(getSelection()));
-    else add();
-  });
+  addButton.addEventListener('click', add);
   openButton.addEventListener('click', () => drawer.hidden ? open() : close());
   bridge.onMessage(type => { if (type === 'config') { if (hostCart()) close(); render(); } });
   window.addEventListener('storage', event => {
