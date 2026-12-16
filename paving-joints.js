@@ -2,8 +2,33 @@
 // product models retain their measured dimensions and original edge profiles.
 import {withLevels} from './stone-lod.js';
 export const PAVING_JOINT_WIDTH=.005;
-export const JOINT_FILL_COLOR='#66635b';
-export const JOINT_FILL_LEVEL=.049;
+export const JOINT_FILL_COLOR='#b6ad9a';
+export const JOINT_FILL_LEVEL=.058;
+// The calibrated top is at 60 mm. Leave more of a deep chamfer or a broken
+// edge exposed. Open grass joints are handled separately by the landscape.
+export function jointFillLevel(product,retro=false){
+ // Nostal's crown and Luna's textured face dip below their nominal bevel.
+ const recess=product.domed ? .0045 : product.relief ? .0035 : 0;
+ return Math.min(JOINT_FILL_LEVEL,.06-Math.max(recess,retro ? .0036 : 0,(product.bevelDepth||0)*.8));
+}
+
+// One texel per millimetre. Mix fine grains with small, uneven patches of
+// mineral dust. Use the same height field for colour and bump, with mipmaps
+// to avoid sparkling grains in the wide view.
+export function jointSandPixels(size){
+ let seed=9421;
+ const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ const data=new Uint8Array(size*size*4);
+ for(let z=0;z<size;z++)for(let x=0;x<size;x++){
+  const u=x*2*Math.PI/size,v=z*2*Math.PI/size;
+  const streak=Math.sin(u*7+Math.sin(v*9))*Math.cos(v*5-u*3);
+  const grain=random(),warm=random()*10;
+  const value=117+112*grain+23*streak+(random()<.07?-54:0);
+  const i=4*(z*size+x);
+  data[i]=Math.min(255,value+warm);data[i+1]=value;data[i+2]=value-warm;data[i+3]=255;
+ }
+ return data;
+}
 const cache=new WeakMap();
 const ringArea=r=>r.reduce((s,a,i)=>{const b=r[(i+1)%r.length];return s+a[0]*b[1]-b[0]*a[1];},0)/2;
 function insetRing(r,d){

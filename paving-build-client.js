@@ -18,7 +18,9 @@ export function createPavingBuilder(triangles){
  let worker,active,waiting,workerInitialized=false,cacheBytes=0;
  const cache=new Map();
  try{
-  worker=new Worker(new URL('./paving-worker.js',import.meta.url),{type:'module'});
+  // Module workers do not inherit index.html's import map. Keep the changed
+  // worker imports versioned through to the Retro shapes and placements.
+  worker=new Worker(new URL('./paving-worker.js?v=retro2',import.meta.url),{type:'module'});
   worker.onmessage=({data:{data,error}})=>finish(data,error);
   worker.onerror=()=>{
    worker?.terminate();worker=null;

@@ -38,6 +38,19 @@ export function rectangularPlacements(bounds,product,pattern){
   });
  };
  switch(pattern){
+  // A rectangular lattice can also carry staggered hexagons or a pair
+  // of independently worn triangles per cell. Keep the CAD cell IDs for
+  // regular colour mixes, but use a different seed for each triangle.
+  case 'hexagons':
+   field(bounds,(x,z)=>[x/(.75*w),z/d],(i,j)=>add(i*.75*w,(j+mod(i,2)/2)*d,0,i,j));
+   break;
+  case 'triangle-parallel':
+   field(bounds,(x,z)=>[x/w,z/d],(i,j)=>{
+    const x=(i+mod(j,2)/2)*w,z=j*d;
+    add(x,z,0,i,j,{triangleSide:0,seed:stoneSeed(2*i,j)});
+    add(x+w/2,z+d/3,Math.PI,i,j,{triangleSide:1,seed:stoneSeed(2*i+1,j)});
+   });
+   break;
   case 'vertical-grid':lattice(w,d,Q);break;
   case 'diagonal-grid':lattice(w,d,R);break;
   case 'quarter':lattice(w,d,0,j=>mod(j,product.rowPeriod??2)/4);break;

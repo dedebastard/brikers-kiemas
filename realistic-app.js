@@ -34,7 +34,7 @@ import { TACTILE_COLORS, TACTILE_PROFILE } from './tactile-profile.js';
 import { createTactileRelief, enableTactileUV } from './tactile.js';
 import { GARDEN_COLORS } from './garden-profile.js';
 import { createGardenInstances, isGardenOpening } from './garden.js';
-import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, JOINT_FILL_LEVEL } from './paving-joints.js';
+import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, jointFillLevel, jointSandPixels } from './paving-joints.js';
 import { enableJointShade } from './joint-shade.js';
 import { enablePlainStones, PLAIN_STONE_STRENGTH } from './plain-stone.js';
 import { createStillFrame, STILL_OFFSETS, halton } from './still-frame.js';
@@ -303,7 +303,7 @@ function isColorAllowed(id,zone=state.zone){return zone==='border'?kerbColors().
 function usesAtlas(id,productId=state.product){return usesPhotoAtlas(id)||(productId==='barons240Comfort'&&id==='barons-white-mix');}
 
 
-let testHouse,realismNormal,meadow,contactMap;
+let testHouse,realismNormal,meadow,contactMap,jointSand;
 let renderer, controls, camera, yardScene, catalogue, colorRecords;
 let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
@@ -893,6 +893,21 @@ function geometryFromPaving(data) {
   geometry.computeBoundingSphere();return geometry;
 }
 
+function sandMaterial(){
+  if(!jointSand){
+    const size=256;
+    jointSand=new THREE.DataTexture(jointSandPixels(size),size,size);
+    jointSand.wrapS=jointSand.wrapT=THREE.RepeatWrapping;
+    jointSand.repeat.setScalar(1000/size);
+    jointSand.generateMipmaps=true;
+    jointSand.minFilter=THREE.LinearMipmapLinearFilter; jointSand.magFilter=THREE.LinearFilter;
+    jointSand.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+    jointSand.needsUpdate=true;
+  }
+  return new THREE.MeshStandardMaterial({color:JOINT_FILL_COLOR,roughness:1,
+    map:jointSand,bumpMap:jointSand,bumpScale:.00055});
+}
+
 function createBorder(){
   if(border){yardScene.remove(border);border.geometry.dispose();}
   const data=makeQuadroData(null,state.kerb,testHouse.info.kerbRuns,{colourmix:!!colourmixKey(state.border)});
@@ -980,7 +995,8 @@ async function createPaving(rebuildBorder=true,prepared=null){
   if(!data||revision!==pavingRevision)return;
 
   if(paving){yardScene.remove(paving);paving.traverse(child=>{child.geometry?.dispose();if(child.isInstancedMesh)child.dispose();});}
-  const groundModel=product.permeable?productId:'sand',rebuildLandscape=landscapeModel!==groundModel;
+  const level=product.permeable?.051:jointFillLevel(product,spec.options.retro);
+  const groundModel=product.permeable?productId:'sand:'+level,rebuildLandscape=landscapeModel!==groundModel;
   if(rebuildLandscape)for(const mesh of [...landscape.children]){landscape.remove(mesh);mesh.traverse(child=>{child.geometry?.dispose();if(child.material&&!Array.isArray(child.material))child.material.dispose();});}
   const ids=selectedPavingIds();
   setSurface(mainMaterial,ids[0]);
@@ -1003,11 +1019,10 @@ async function createPaving(rebuildBorder=true,prepared=null){
   yardScene.add(paving);
   if(rebuildLandscape){
     landscapeModel=groundModel;
-    const sand=product.permeable?lawnGroundMaterial.clone():new THREE.MeshStandardMaterial({color:JOINT_FILL_COLOR,roughness:1});
+    const sand=product.permeable?lawnGroundMaterial.clone():sandMaterial();
     enableGarageDaylight(sand,garageLight,product.permeable?'lawn':'joint');
     applyGroundLighting(sand,contactMap);
-    if(!product.permeable){sand.color.multiplyScalar(.78);sand.normalMap=realismNormal;sand.normalScale.set(.7,.7);}
-    const base=makeTestHouseSand(testHouse.info,exclusions,sand,product.permeable?.051:JOINT_FILL_LEVEL,product.permeable?null:testHouse.surface);if(product.permeable)base.position.y=-.004;landscape.add(base);
+    const base=makeTestHouseSand(testHouse.info,exclusions,sand,level,product.permeable?null:testHouse.surface);if(product.permeable)base.position.y=-.004;landscape.add(base);
     if(product.permeable){const grass=createLawnBlades(testHouse.surface.bounds,mobileControls.compact?38000:65000,(x,z)=>!testHouse.surface.contains(x,z)||!isGardenOpening(x,z,.008,state.product));grass.geometry.scale(1,.45,1);grass.position.y=.047;enableGarageDaylight(grass.material,garageLight,'blade');landscape.add(grass);}
   }
   if(ssaoPass)ssaoPass.invalid=true;

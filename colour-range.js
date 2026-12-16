@@ -20,8 +20,8 @@ export const COLOUR_GROUPS=[
 
 // The table, product by product. Products missing here keep their own `colors`.
 export const COLOUR_RANGE={
-  bermuda8Classic:{colour:ALL,abrasive:ALL,colourmix:['moon','silver'],signature:ALL},
-  victorian:{colour:ALL,abrasive:ALL,colourmix:['moon','silver','venera','amber']},
+  bermuda8Classic:{colour:ALL,abrasive:ALL,colourmix:['moon','silver'],signature:ALL,retro:ALL},
+  victorian:{colour:ALL,abrasive:ALL,colourmix:['moon','silver','venera','amber'],retro:ALL},
   barons360Comfort:{colour:ALL,abrasive:ALL,colourmix:['moon','silver'],signature:ALL},
   barons240Comfort:{colour:ALL,abrasive:ALL,retro:ALL,extra:['barons-white-mix']},
   urban6ModernModel:{colour:ALL,abrasive:ALL,colourmix:['moon','silver','mercury'],signature:ALL,retro:ALL},
@@ -30,8 +30,8 @@ export const COLOUR_RANGE={
   dekor150Comfort:{colour:ALL,abrasive:ALL},
   dekor150:{colour:ALL,abrasive:ALL},
   dekor160Classic:{colour:ALL,abrasive:ALL,signature:ALL,retro:ALL},
-  dekor200Modern:{colour:ALL,abrasive:ALL,signature:ALL},
-  dekor240Classic:{colour:ALL,abrasive:ALL,signature:ALL},
+  dekor200Modern:{colour:ALL,abrasive:ALL,signature:ALL,retro:ALL},
+  dekor240Classic:{colour:ALL,abrasive:ALL,signature:ALL,retro:ALL},
   dekor240Comfort:{colour:ALL,colourmix:ALL},
   dekor300Modern:{colour:ALL,colourmix:['silver','moon','amber'],signature:ALL},
   dekor300:{colour:ALL,colourmix:['silver','moon','amber'],signature:ALL},
@@ -51,8 +51,8 @@ export const COLOUR_RANGE={
   nostal6Classic:{colour:ALL},
   nostal120Classic:{colour:ALL},
   garden200Modern:{colour:['grey','black'],abrasive:['grey','black']},
-  prizma6Classic:{colour:ALL,abrasive:ALL,signature:ALL},
-  prizma6Modern:{colour:ALL,colourmix:ALL,signature:ALL},
+  prizma6Classic:{colour:ALL,abrasive:ALL,signature:ALL,retro:ALL},
+  prizma6Modern:{colour:ALL,colourmix:ALL,signature:ALL,retro:ALL},
   prizma6Comfort:{colour:ALL,colourmix:ALL},
   polygon8Classic:{colour:ALL,abrasive:ALL},
   tavr8Modern:{colour:ALL,abrasive:ALL},
