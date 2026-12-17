@@ -1,4 +1,4 @@
-import {loadGardenView,includeInDrive,GARDEN_EYE} from './garden-view.js';
+import {loadGardenView,includeInDrive,GARDEN_EYE} from './garden-view.js?v=paths1';
 import {upgradeArchitecture} from './architecture.js';
 import {createMeadow,createGarden,createLawn,enableLawnGround} from './planting.js';
 import {createGardenBeds} from './garden-beds.js';
@@ -38,7 +38,7 @@ import { GARDEN_COLORS } from './garden-profile.js';
 import { createGardenInstances } from './garden.js';
 import { ECO_BED, gravelMaterial, createEcoDetails } from './eco-fill.js';
 import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, jointFillLevel, jointSandPixels } from './paving-joints.js';
-import { enableJointShade } from './joint-shade.js';
+import { enableJointShade } from './joint-shade.js?v=paths1';
 import { enablePlainStones, PLAIN_STONE_STRENGTH } from './plain-stone.js';
 import { createStillFrame, STILL_OFFSETS, halton } from './still-frame.js';
 import { BEAUTY, createBeautySky, createAccumulator, skyDirection } from './beauty-render.js';
@@ -1025,10 +1025,28 @@ async function createPaving(rebuildBorder=true,prepared=null){
     }
     includeInDrive(landscape);
   }
+  updateGardenJoints();
   if(ssaoPass)ssaoPass.invalid=true;
   updatePavingShadows();
   if(isCloseView())shadowLight.shadow.needsUpdate=true;
   requestRender();
+}
+
+// The garden has a brighter sky and millimetre joints are subpixel here.
+// Apply contact shade to the actual sand and walls, never to the EKO bed.
+function updateGardenJoints(){
+  const garden=state.camera==='garden';
+  const product=PRODUCTS[state.product];
+  // Small, deeply chamfered stones already cast a visible edge shadow.
+  const area=(product.width??.2)*(product.depth??.1);
+  const shade=garden ? .16+.84*THREE.MathUtils.smoothstep(area,.018,.075) : 0;
+  const sand=landscape?.children[0]?.material;
+  if(sand && landscapeModel?.startsWith('sand:')){
+    sand.color.set(JOINT_FILL_COLOR).multiplyScalar(garden ? .45-.32*shade : 1);
+  }
+  for(const material of [mainMaterial,...extraPavingMaterials.values()]){
+    material.userData.gardenJoint.value=shade;
+  }
 }
 
 function isCloseView(){
@@ -1125,9 +1143,10 @@ function applySceneQuality(){
   }
   setupDetailedRendering();
   for(const material of [mainMaterial,...extraPavingMaterials.values()])material.userData.standardToneFloor.value=state.camera==='overhead'?.78:0;
+  updateGardenJoints();
   // The garden plate has stronger sky fill and a brighter daylight exposure.
-  renderer.toneMappingExposure=state.camera==='garden'?1.26:1.05;
-  yardScene.environmentIntensity=state.camera==='garden'?1.03:.73;
+  renderer.toneMappingExposure=state.camera==='garden'?1.14:1.05;
+  yardScene.environmentIntensity=state.camera==='garden'?.9:.73;
   const framing=state.camera==='garden'?'garden':detail?'detail':'yard';
   if(shadowFraming!==framing||!shadowLight.shadow.map){
     shadowFraming=framing;
@@ -1273,7 +1292,11 @@ function resize() {
 function pointerHit(event) {
   if(state.mode!=='yard')return null;
   const rect=canvas.getBoundingClientRect();pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
-  if(state.camera==='garden'&&!gardenView.contains((pointer.x+1)/2,(1-pointer.y)/2))return null;
+  if(state.camera==='garden'){
+    const hit=gardenView.hit((pointer.x+1)/2,(1-pointer.y)/2);
+    if(!hit)return null;
+    if(hit==='path')return {object:paving};
+  }
   raycaster.setFromCamera(pointer,camera);
   const kerbHit=raycaster.intersectObject(border,false)[0];
   if(kerbHit)return kerbHit;

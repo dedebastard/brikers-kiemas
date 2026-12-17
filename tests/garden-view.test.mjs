@@ -62,3 +62,27 @@ test('the garage, lawn and paving are separated across every kerb profile',()=>{
   }
   assert.ok(gardenEdge(run,QUADRO.quadroHigh).y<gardenEdge(run,QUADRO.quadroLow).y);
 });
+
+test('each garden walk samples real paving with a margin on both sides',async()=>{
+  const {PATH_BOUNDS,pathField}=await import('../garden-paths.js');
+  const [left,top,w,h]=PATH_BOUNDS;
+  // Neutral concrete throughout exposes the complete mapping, including
+  // the occluded edges which are normally hidden behind the planting.
+  const field=pathField(new Uint8Array(4*w*h).fill(200));
+  const ray=new T.Raycaster(),plane=new T.Plane(new T.Vector3(0,1,0),-.06);
+  const position=new T.Vector3();
+  view.setViewOffset(1821,864,0,0,1821,864);
+  let count=0;
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const i=4*(y*w+x);
+    if(field[i]<128)continue;
+    const px=x+left+.5,py=y+top+.5+field[i+2]+field[i+3]/256-128;
+    for(const dy of [-2,0,2]){
+      ray.setFromCamera(new T.Vector2(px/910.5-1,1-(py+dy)/432),view);
+      ray.ray.intersectPlane(plane,position);
+      assert.ok(paving.contains(position.x,position.z),'path outside paving at '+[px,py,dy]);
+    }
+    count++;
+  }
+  assert.ok(count>49000);
+});

@@ -2,7 +2,17 @@
 
 ## Resume here · 2026-12-17
 
-### First view · Kiemas
+### Kiemas · Live walks, joint contrast and tree shadows
+
+[codex/garden-paths](https://github.com/dedebastard/brikers-kiemas/tree/codex/garden-paths) starts at [92acf50](https://github.com/dedebastard/brikers-kiemas/commit/92acf5046747ffaf7fbe5bbc4150f0ed09448812), the deployed [PR #35](https://github.com/dedebastard/brikers-kiemas/pull/35). Check main, open PRs and Pages deployment before continuing in Claude Code or Codex.
+
+- In “Kiemas”, the front walk, landing below the steps, connector to the drive and rear walk now share the selected paving, pattern and finishes. Click any of these to edit the same paving selection. The street outside the front kerb, stairs, plants and building stay in the background. The cart and product catalogue are unchanged.
+- [garden-paths.js](garden-paths.js) registers the walks to the 1821 × 864 reference. Each control point maps a vertical slice to the projected paved surface. An RGBA field stores plant coverage, daylight and a signed vertical offset. [garden-view.js](garden-view.js) copies the corresponding strip of the rendered frame on the GPU before applying the background. Pointer hits use the same coverage. Recalibrate both the field and the driveway if the image, camera or house layout changes.
+- The previous brightness-based shadow extraction carried the photographed grid into the driveway. The new shader isolates cool tree shade and uses a non-periodic grain hash. [realistic-app.js](realistic-app.js) adjusts exposure and darkens the joint sand only in this camera. [joint-shade.js](joint-shade.js) shades real bevels according to paver size. Other cameras restore their usual settings. EKO retains its gravel. No change to measured geometry or joint width. The entry, garden view and joint shader use `?v=paths1`.
+- All 34 tests passed in Node 24 with Chromium and Playwright via `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs`. [Surface checks](tests/garden-view.test.mjs) verify 50,328 samples against the real paving footprint. The [composite test](tests/garden-composite.test.cjs) checks the real plate, path hits, occlusion and flat-field contrast on the sunlit drive.
+- Recheck [white Dekor Brikers](https://dedebastard.github.io/brikers-kiemas/?product=dekorBrikersModern&main=daile-white&pattern=diagonal-bone&kerb=quadro6&border=quadro-grey&colourLayout=single&v=paths1) and switch to brown. Chromium checks included both 1821 × 864 exports, pointer hits, red Prizma, Soho White and Signature White Marble, kerb changes, EKO, saved selections, cart, all four views, beauty, blocked-plate fallback and phone/tablet viewport sizes. Physical iOS and Android performance and very wide crops remain to be checked.
+
+### Previous release · First view · Kiemas
 
 [codex/garden-view](https://github.com/dedebastard/brikers-kiemas/tree/codex/garden-view) starts at [8ca3009](https://github.com/dedebastard/brikers-kiemas/commit/8ca30091871296fb047a8c6763fa5c0609bb0a33), the deployed [PR #34](https://github.com/dedebastard/brikers-kiemas/pull/34). Check current main, open PRs and Pages deployment before continuing in Claude Code or Codex.
 
