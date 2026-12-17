@@ -13,7 +13,7 @@ import { installMobileControls } from './mobile-controls.js';
 import { installProductPicker, PRODUCT_CATEGORIES } from './product-picker.js';
 import {createGarageDaylight, enableGarageDaylight, loadGarageDaylight} from './garage-daylight.js';
 import {createGarageTufts} from './garage-grass.js';
-import {prepareSignature, setSignatureRelief, signatureSource} from './signature-surface.js';
+import {prepareAggregate, setAggregateRelief, signatureSource} from './signature-surface.js';
 import {enableStandardTone} from './standard-tone.js';
 import {enableColourmixGrain, loadColourmixGrain} from './colourmix-grain.js';
 import { scenePixelRatio, SCENE_QUALITY, fitHouseShadows, perspectiveView, TALL_VIEW, WIDE_VIEW } from './scene-quality.js';
@@ -602,15 +602,15 @@ function setSurface(material, id) {
   material.color.set('#ffffff');
   material.map = textures.get(key||standard||id);
   material.normalMap = surfaceNormals.get(key||id) || null;
-  const signature = setSignatureRelief(material);
-  if(material.userData.garageGrainWeight)material.userData.garageGrainWeight.value=signature?.12:surfaceGrains.has(key)?.25:key?.59:1;
-  // Signature has photo-aligned height, normals and cavities of its own.
-  const photoRelief=!!material.map&&!signature&&!material.normalMap;
+  const aggregate = setAggregateRelief(material);
+  if(material.userData.garageGrainWeight)material.userData.garageGrainWeight.value=aggregate?.12:surfaceGrains.has(key)?.25:key?.59:1;
+  // Both aggregate finishes supply their own height, normals and cavities.
+  const photoRelief=!!material.map&&!aggregate&&!material.normalMap;
   material.bumpMap=null;
   if(material.userData.photoRelief)material.userData.photoRelief.value=!photoRelief?0:id.includes('abrasive')?PHOTO_RELIEF.abrasive:PHOTO_RELIEF.colour;
-  material.roughness = usesPhotoAtlas(id)?.95:signature ? .92 : id.includes('abrasive') ? .96 : .86;
+  material.roughness = usesPhotoAtlas(id)?.95:id.includes('abrasive') ? .96 : aggregate ? .92 : .86;
   // The fine noise normal map only stands in where no photo relief is drawn.
-  if(!material.normalMap&&realismNormal&&!photoRelief&&!signature){material.normalMap=realismNormal;material.normalScale.set(.55,.55);}
+  if(!material.normalMap&&realismNormal&&!photoRelief&&!aggregate){material.normalMap=realismNormal;material.normalScale.set(.55,.55);}
   if(shaderInputs[0]!==!!material.map||shaderInputs[1]!==!!material.normalMap||shaderInputs[2]!==!!material.bumpMap)material.needsUpdate=true;
   if(material.normalMap!==realismNormal)material.normalScale.set(1.25,1.25);
   if(contactMap&&material!==productMaterial)applyGroundLighting(material,contactMap,true);
@@ -679,7 +679,7 @@ function loadColorTexture(id){
     tex.colorSpace=THREE.SRGBColorSpace;
     if(!color.atlas){tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;tex.repeat.set(1/color.physicalSizeM[0],1/color.physicalSizeM[1]);tex.offset.set(.5,.5);}
     tex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
-    prepareSignature(tex,color.texture);
+    await prepareAggregate(tex,color.texture);
     if(normal){
       normal.colorSpace=THREE.NoColorSpace;
       normal.anisotropy=tex.anisotropy;
