@@ -13,6 +13,7 @@ import { installMobileControls } from './mobile-controls.js';
 import { installProductPicker, PRODUCT_CATEGORIES } from './product-picker.js';
 import {createGarageDaylight, enableGarageDaylight, loadGarageDaylight} from './garage-daylight.js';
 import {createGarageTufts} from './garage-grass.js';
+import {prepareSignature, setSignatureRelief, signatureSource} from './signature-surface.js';
 import {enableStandardTone} from './standard-tone.js';
 import {enableColourmixGrain, loadColourmixGrain} from './colourmix-grain.js';
 import { scenePixelRatio, SCENE_QUALITY, fitHouseShadows, perspectiveView, TALL_VIEW, WIDE_VIEW } from './scene-quality.js';
@@ -594,7 +595,6 @@ function setSurface(material, id) {
   const key=colourmixKey(id),standard=standardFinishKey(id);
   applyColourmixGrain(material,id);
   if(key&&!surfaceGrains.has(key)&&grainControls.has(material))prepareConcreteDetail();
-  if(material.userData.garageGrainWeight)material.userData.garageGrainWeight.value=surfaceGrains.has(key)?.25:key?.59:1;
   if(material.userData.standardToneEnabled)material.userData.standardToneEnabled.value=standard?.endsWith('-abrasive')?1:0;
   material.userData.colourmixAtlasUniform ||= {value:0};material.userData.colourmixAtlasUniform.value=amberVariation(id)?2:usesPhotoAtlas(id)?1:0;
   if(material.userData.plainPhotoUniform)material.userData.plainPhotoUniform.value=plainPhotoVariation(id)?1:0;
@@ -602,18 +602,15 @@ function setSurface(material, id) {
   material.color.set('#ffffff');
   material.map = textures.get(key||standard||id);
   material.normalMap = surfaceNormals.get(key||id) || null;
-  // In a paver photo the light grains are the exposed aggregate. The photo relief in
-  // colourmix-grain.js turns them into relief from the colour sample itself; the low
-  // sun picks them out up close and mip levels flatten them with distance. Marble and
-  // pearl veins are colour, not relief. Photo atlases bring their own normal maps.
-  // (three.js ignores a bumpMap next to a normal map, so no surface uses one.)
-  const veined=id.includes('signature-')||id.startsWith('ia-')&&/marble|pearl/.test(id);
-  const photoRelief=!!material.map&&!veined&&!material.normalMap;
+  const signature = setSignatureRelief(material);
+  if(material.userData.garageGrainWeight)material.userData.garageGrainWeight.value=signature?.12:surfaceGrains.has(key)?.25:key?.59:1;
+  // Signature has photo-aligned height, normals and cavities of its own.
+  const photoRelief=!!material.map&&!signature&&!material.normalMap;
   material.bumpMap=null;
   if(material.userData.photoRelief)material.userData.photoRelief.value=!photoRelief?0:id.includes('abrasive')?PHOTO_RELIEF.abrasive:PHOTO_RELIEF.colour;
-  material.roughness = usesPhotoAtlas(id)?.95:veined ? .92 : id.includes('abrasive') ? .96 : .86;
+  material.roughness = usesPhotoAtlas(id)?.95:signature ? .92 : id.includes('abrasive') ? .96 : .86;
   // The fine noise normal map only stands in where no photo relief is drawn.
-  if(!material.normalMap&&realismNormal&&!photoRelief){material.normalMap=realismNormal;material.normalScale.set(.55,.55);}
+  if(!material.normalMap&&realismNormal&&!photoRelief&&!signature){material.normalMap=realismNormal;material.normalScale.set(.55,.55);}
   if(shaderInputs[0]!==!!material.map||shaderInputs[1]!==!!material.normalMap||shaderInputs[2]!==!!material.bumpMap)material.needsUpdate=true;
   if(material.normalMap!==realismNormal)material.normalScale.set(1.25,1.25);
   if(contactMap&&material!==productMaterial)applyGroundLighting(material,contactMap,true);
@@ -666,9 +663,8 @@ function createConcreteGrain() {
 
 function loadColorTexture(id){
   if(textures.has(id))return Promise.resolve(textures.get(id));
-  const key=colourmixKey(id),standard=standardFinishKey(id),canonical=key||standard||QUADRO8_COLORS.find(c=>c.id===id)?.sourceId;
+  const key=colourmixKey(id),standard=standardFinishKey(id),canonical=key||standard||QUADRO8_COLORS.find(c=>c.id===id)?.sourceId||signatureSource(id);
   if(canonical&&canonical!==id)return loadColorTexture(canonical).then(tex=>{textures.set(id,tex);return tex;});
-  if(isBlackPearl(id)&&id!=='signature-black-pearl')return loadColorTexture('signature-black-pearl').then(tex=>{textures.set(id,tex);return tex;});
   if(pendingTextureLoads.has(id))return pendingTextureLoads.get(id);
   const color=key?{id,...COLOURMIX_SURFACES[key]}:id===VENERA_SURFACE.id?VENERA_SURFACE:standard?{id,...STANDARD_FINISHES[standard]}:isBlackPearl(id)?{id,...BLACK_PEARL_SURFACE}:colorRecords.find(c=>c.id===id);
   if(!color)return Promise.reject(new Error('Nerastas paviršius.'));
@@ -683,6 +679,7 @@ function loadColorTexture(id){
     tex.colorSpace=THREE.SRGBColorSpace;
     if(!color.atlas){tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;tex.repeat.set(1/color.physicalSizeM[0],1/color.physicalSizeM[1]);tex.offset.set(.5,.5);}
     tex.anisotropy=Math.min(16,renderer.capabilities.getMaxAnisotropy());
+    prepareSignature(tex,color.texture);
     if(normal){
       normal.colorSpace=THREE.NoColorSpace;
       normal.anisotropy=tex.anisotropy;
@@ -771,7 +768,7 @@ async function applyColor(id) {
   if(id===state[zone])return;
   try{await ensureSurfaceTexture(id);}catch{if(request===surfaceRequests[zone])toast('Nepavyko įkelti paviršiaus. Bandykite dar kartą.');return;}
   if(request!==surfaceRequests[zone]||zone==='main'&&state.product!==product)return;
-  const changeBorderUV=zone==='border'&&(!!colourmixKey(id)!==!!colourmixKey(state.border));
+  const changeBorderUV=zone==='border'&&borderProjection(id)!==borderProjection(state.border);
   // The plain finish family shares the same geometry, projection and scale.
   // Swapping these textures does not need to build the paving again.
   const samePlainProjection=zone==='main'&&JSON.stringify(pavingFinish(state.main,0))===JSON.stringify(pavingFinish(id,0));
@@ -877,9 +874,15 @@ function sandMaterial(){
     map:jointSand,bumpMap:jointSand,bumpScale:.00055});
 }
 
+function borderProjection(id){
+  if(colourmixKey(id))return 'colourmix';
+  return colorRecords.find(c=>c.id===id)?.surface==='Signature'?'signature':'plain';
+}
+
 function createBorder(){
   if(border){yardScene.remove(border);border.geometry.dispose();}
-  const data=makeQuadroData(null,state.kerb,testHouse.info.kerbRuns,{colourmix:!!colourmixKey(state.border)});
+  const mode=borderProjection(state.border);
+  const data=makeQuadroData(null,state.kerb,testHouse.info.kerbRuns,{colourmix:mode==='colourmix',signature:mode==='signature'});
   border=new THREE.Mesh(geometryFromPaving(data),borderMaterial);
   border.geometry.computeBoundingBox();
   if(meadow){meadow.group.position.y=border.geometry.boundingBox.max.y-.015;meadow.fitKerb(QUADRO[state.kerb].depth);}
@@ -888,7 +891,8 @@ function createBorder(){
 }
 
 function pavingFinish(id,index,productId=state.product){
-  const colourmix=usesPhotoAtlas(id),atlas=usesAtlas(id,productId)||!!colorRecords.find(c=>c.id===id)?.atlas;
+  const source=signatureSource(id);
+  const colourmix=usesPhotoAtlas(id),atlas=usesAtlas(id,productId)||!!colorRecords.find(c=>c.id===source)?.atlas;
   return {index,atlas,colourmix,amberVariation:amberVariation(id),plainPhoto:plainPhotoVariation(id),retro:isRetro(id),worldMaterialUV:isBlackPearl(id)||!!standardFinishKey(id)||!atlas};
 }
 function pavingMaterial(id){
