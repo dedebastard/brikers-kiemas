@@ -1,3 +1,5 @@
+import {balanceSignature} from './signature-photo.js?v=seamless1';
+
 // Fit a periodic field of chips to the photo. Each jittered seed favours a
 // nearby contrast peak, so both a light fleck and a dark fleck can be a crown.
 // The two nearest weighted distances give the clearance to adjacent chips.
@@ -114,10 +116,14 @@ export function reliefPixels(rgba, width, height, pitch, grain, abrasive) {
   return packed;
 }
 
-// This dependency-free module also runs directly as a module worker.
+// The same operations run on the main thread if module workers are blocked.
+export function aggregatePixels(kind, args) {
+  return kind === 'photo' ? balanceSignature(...args) : reliefPixels(...args);
+}
+
 if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
-  self.onmessage = ({data:{id,args}}) => {
-    const pixels = reliefPixels(...args);
+  self.onmessage = ({data:{id,kind,args}}) => {
+    const pixels = aggregatePixels(kind, args);
     self.postMessage({id, pixels}, [pixels.buffer]);
   };
 }

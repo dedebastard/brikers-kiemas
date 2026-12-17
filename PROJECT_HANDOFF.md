@@ -2,7 +2,18 @@
 
 ## Resume here · 2026-12-17
 
-### Single-colour Signature shading and Soho detail
+### Signature exposure bands on large slabs
+
+[codex/signature-uniformity](https://github.com/dedebastard/brikers-kiemas/tree/codex/signature-uniformity) starts at [42ebd2b](https://github.com/dedebastard/brikers-kiemas/commit/42ebd2bc0992fc58aab3610305a606028d8d708a), the deployed [PR #33](https://github.com/dedebastard/brikers-kiemas/pull/33). Check current main, open PRs and Pages status before continuing in Claude Code or Codex.
+
+- The source photos contained uneven lighting. White Pearl had a top-to-bottom exposure ramp and Quartz had darker margins. Repeating the photos at actual grain scale reproduced visible stripes within a single large slab. Keep the existing grain scale and the previous fix for missing height samples.
+- [signature-photo.js](signature-photo.js) balances row and column exposure in linear RGB, then interpolates a smooth local correction over a grid spaced 3.5 grain widths apart. Gains are bounded to protect mineral contrast. [signature-surface.js](signature-surface.js) uses the corrected full-resolution canvas for colour, relief and yard bounce. It runs once per loaded Signature source. The original catalogue, swatches, assets, physical joints and Abrasive albedo remain intact.
+- [aggregate-height.js](aggregate-height.js) dispatches correction and relief jobs through the same module worker or the same functions on the main thread if blocked. Keep the entry and surface imports in [index.html](index.html), both height URLs and the photo dependency at a common version, currently `?v=seamless1`.
+- [Photo regression](tests/signature-photo.test.cjs) checks the six real images for row, column and area variance, grain contrast and colour drift. In the first Chromium measurements, scanline brightness standard deviations fell by over 90% on each axis. Mean linear RGB changed by less than 0.001 per channel and adjacent-pixel contrast by less than 1.3%. These figures describe the prepared maps, not the entire yard.
+- Verify [Dekor Brikers White Pearl](https://dedebastard.github.io/brikers-kiemas/?product=dekorBrikersModern&main=daile-signature-white-pearl&kerb=quadro8&border=quadro-signature-black-marble&pattern=diagonal-bone&v=seamless1), [Quartz](https://dedebastard.github.io/brikers-kiemas/?product=dekorBrikersModern&main=signature-quartz&kerb=quadro8&border=quadro-signature-black-marble&pattern=diagonal-bone&v=seamless1) and [Tile 7+](https://dedebastard.github.io/brikers-kiemas/?product=tile7PlusClassic&main=signature-white-pearl&kerb=quadro8&border=quadro-signature-black-marble&pattern=quarter&v=seamless1) from “Bendras vaizdas”. Check across individual slabs in sun, then check grain at “Bortai iš arti”. Next QA should measure first-use delay and memory on physical phones, particularly when loading several new finishes in a mix.
+- All 29 tests passed with Node 24 and Playwright in the [isolated verification run](https://github.com/dedebastard/brikers-kiemas/actions/runs/50023408824). Chromium with SwiftShader rendered six overview frames across Dekor Brikers Modern, Osaka 600, Soho 600, Tile 7+ and Polo 300. The paving crops showed no repeated bands within individual slabs. The separate check branch holds the one-off workflow and frame capture helper. Keep these out of main. Run `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs` to repeat the suite.
+
+### Previous release · Single-colour Signature shading and Soho detail
 
 [codex/signature-consistency](https://github.com/dedebastard/brikers-kiemas/tree/codex/signature-consistency) starts from [53b906f](https://github.com/dedebastard/brikers-kiemas/commit/53b906fc48e3ea81657fd903bdaa32e0d4386cfc), the deployed [PR #32](https://github.com/dedebastard/brikers-kiemas/pull/32). Claude Code and Codex should check the latest main, open PRs and Pages deployment before continuing.
 
