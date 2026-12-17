@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
+import { PATH_BOUNDS, pathField, pathContains } from './garden-paths.js';
 
 // The camera and the backplate share a single reference frame in pixels.
-// Only meshes belonging to the live driveway are visible through this camera.
+// Only paving, its fill and the kerbs are visible through this camera.
 const W=1821, H=864, focal=1330, yaw=.71555692, tilt=.09031448;
 export const DRIVE_LAYER=2;
 export const GARDEN_EYE=[13.7222555,2.4024644,12.543759];
@@ -60,6 +61,10 @@ export function drivewayContains(x,y,edge){
 
 const fragmentShader=`
   uniform sampler2D plate;
+  uniform sampler2D paths;
+  uniform sampler2D live;
+  uniform vec4 sourceRect;
+  const vec4 pathRect=vec4(${PATH_BOUNDS.map(x=>x+'.0').join(',')});
   uniform vec4 crop;
   uniform vec2 edge;
   varying vec2 uvScreen;
@@ -74,6 +79,16 @@ const fragmentShader=`
     vec2 p=crop.xy+crop.zw*uvScreen;
     vec2 uv=texcoord(p);
     vec3 photo=texture2D(plate,uv).rgb;
+    vec4 path=texture2D(paths,(p-pathRect.xy)/pathRect.zw);
+    if(path.r>0.){
+      // Reproject only the path band of the settled frame. Preserve the
+      // warm sun and cooler shade independently of the selected material.
+      float dy=dot(path.ba,vec2(255.,255./256.))-128.;
+      vec2 q=(p+vec2(0.,dy)-sourceRect.xy)/sourceRect.zw;
+      vec3 stone=texture2D(live,vec2(q.x,1.-q.y)).rgb;
+      vec3 fill=mix(vec3(.015,.03,.063),vec3(.032,.023,.016),path.g);
+      photo=mix(photo,stone*mix(.56,.98,path.g)+fill,path.r);
+    }
     float wall=p.y-sill(p.x);
     float side=p.y-(p.x*edge.x+edge.y);
     float dist=min(wall,side);
@@ -81,18 +96,18 @@ const fragmentShader=`
     float drive=smoothstep(-aa,aa,dist);
     // Only the broad variations of daylight reach the 3D paving. Suppress
     // photographed joints and do not sample the garage or the flower bed.
-    vec2 ground=p+vec2(0.,max(0.,6.-dist));
-    // Blue skylight falls in the same places as the dark leaves, whereas
-    // a dark joint in sunlight keeps the warm tint of the original cement.
-    vec3 local=textureLod(plate,texcoord(ground),2.1).rgb;
-    float light=dot(local,vec3(.23,.66,.11));
-    float warm=local.r-local.b;
-    float shade=1.-smoothstep(.0,1.,.52*(light-.32)/.34+.48*(warm+.031)/.14);
+    vec2 ground=p+vec2(0.,max(0.,8.-dist));
+    // The old grey joints stay warm. Only the cool skylight in tree
+    // shadows may modulate the live surface. Reject even dark warm pixels.
+    vec3 local=textureLod(plate,texcoord(ground),2.6).rgb;
+    float shade=1.-smoothstep(-.044,.067,local.r-local.b);
     float contact=.29*exp(-max(0.,wall)*.45);
     float transmission=(1.-contact)*(1.-.49*shade);
     // Keep fine matte texture when the projected grains fall below a pixel.
-    float grain=fract(52.982*fract(dot(floor(p),vec2(.06711056,.00583715))))-.5;
-    transmission*=.976+.046*grain;
+    vec3 hash=fract(floor(p.xyx)*vec3(.1031,.1030,.0973));
+    hash+=dot(hash,hash.yzx+33.33);
+    float grain=fract((hash.x+hash.y)*hash.z)-.5;
+    transmission*=.976+.036*grain;
     // Premultiplied blend over the display-referred, antialiased 3D frame.
     vec3 skyFill=mix(vec3(.032,.023,.016),vec3(.012,.029,.064),shade);
     gl_FragColor=vec4(mix(photo,skyFill,drive),1.-transmission*drive);
@@ -101,14 +116,42 @@ const fragmentShader=`
 
 export async function loadGardenView(){
   const plate=await new THREE.TextureLoader().loadAsync('./assets/garden-view.webp');
+  const [x,y,w,h]=PATH_BOUNDS;
+  const canvas=document.createElement('canvas');
+  canvas.width=w;canvas.height=h;
+  const ctx=canvas.getContext('2d');
+  ctx.drawImage(plate.image,-x,-y);
+  const field=pathField(ctx.getImageData(0,0,w,h).data);
+  const paths=new THREE.DataTexture(field,w,h);
+  paths.minFilter=paths.magFilter=THREE.LinearFilter;
+  paths.needsUpdate=true;
+  const sourceRect=new THREE.Vector4(),size=new THREE.Vector2(),origin=new THREE.Vector2();
+  const live={value:null};
   const crop=new THREE.Vector4(),edge=new THREE.Vector2();
   const quad=new FullScreenQuad(new THREE.ShaderMaterial({
-    uniforms:{plate:{value:plate},crop:{value:crop},edge:{value:edge}},
+    uniforms:{plate:{value:plate},crop:{value:crop},edge:{value:edge},paths:{value:paths},live,sourceRect:{value:sourceRect}},
     vertexShader:'varying vec2 uvScreen; void main(){uvScreen=vec2(uv.x,1.-uv.y);gl_Position=vec4(position.xy,0.,1.);}',
     fragmentShader,transparent:true,premultipliedAlpha:true,depthWrite:false,depthTest:false,toneMapped:false
   }));
   function offset(camera,dx=0,dy=0){
     camera.setViewOffset(W,H,crop.x+dx*crop.z,crop.y+dy*crop.w,crop.z,crop.w);
+  }
+  // Keep the crop in reference pixels, even at fractional device pixel
+  // ratios. Copy the visible strip before the plate covers the 3D paths.
+  function capturePaths(renderer){
+    renderer.getDrawingBufferSize(size);
+    const sx=size.x/crop.z,sy=size.y/crop.w;
+    const x0=Math.max(0,Math.floor((x-crop.x)*sx));
+    const y0=Math.max(0,Math.floor((y-crop.y)*sy));
+    const width=Math.max(1,Math.min(size.x,Math.ceil((x+w-crop.x)*sx))-x0);
+    const height=Math.max(1,Math.min(size.y,Math.ceil((y+h-crop.y)*sy))-y0);
+    if(width!==live.value?.image.width || height!==live.value?.image.height){
+      live.value?.dispose();
+      live.value=new THREE.FramebufferTexture(width,height);
+      live.value.minFilter=live.value.magFilter=THREE.LinearFilter;
+    }
+    sourceRect.set(crop.x+x0/sx,crop.y+y0/sy,width/sx,height/sy);
+    renderer.copyFramebufferToTexture(live.value,origin.set(x0,size.y-y0-height));
   }
   return {
     setKerb(runs,kerb){
@@ -121,8 +164,13 @@ export async function loadGardenView(){
       offset(camera);
     },
     offset,
-    contains(u,v){return drivewayContains(crop.x+u*crop.z,crop.y+v*crop.w,edge);},
+    hit(u,v){
+      const x=crop.x+u*crop.z,y=crop.y+v*crop.w;
+      if(drivewayContains(x,y,edge))return 'drive';
+      return pathContains(field,x,y)?'path':null;
+    },
     show(renderer){
+      capturePaths(renderer);
       const clear=renderer.autoClear;
       renderer.autoClear=false;
       try{quad.render(renderer);}finally{renderer.autoClear=clear;}
