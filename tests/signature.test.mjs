@@ -109,7 +109,7 @@ test('switches reuse relief across both lines and leave plain shaders unchanged'
   const doc=globalThis.document;
   try {
     globalThis.document={createElement:()=>({getContext:()=>({
-      drawImage(){},getImageData:(x,y,w,h)=>({data:new Uint8Array(w*h*4).fill(130)})
+      drawImage(){},putImageData(){},getImageData:(x,y,w,h)=>({data:new Uint8Array(w*h*4).fill(130)})
     })})};
     await prepareAggregate(marble,'signature-white-marble.webp');
     await prepareAggregate(pearl,'shared-signature-black-pearl.webp');
