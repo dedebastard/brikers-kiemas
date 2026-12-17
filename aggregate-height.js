@@ -51,17 +51,18 @@ function packChips(photo, width, height, diameter, abrasive) {
     const clearance = next[i] - near[i] - gap + .11*(fleck-.5);
     const edge = Math.max(0, Math.min(1, clearance * 3.6));
     const face = Math.max(0, crown[i]) * edge * (2-edge);
-    photo[i] = Math.min(1, .73*face + .27*fleck);
+    // Let the photographed edges dominate the fine relief on Signature.
+    photo[i] = abrasive ? .73*face + .27*fleck : .62*face + .38*fleck;
   }
 }
 
 // Contrast with the surrounding binder finds pale chips AND dark chips.
 // A soft crown, rather than raw luminance, keeps dark mineral flecks raised.
 // Input rows run down the photo. Store bottom-up for WebGL, with +V upwards.
-export function reliefPixels(rgba, width, height, pitch, peak, grain, abrasive) {
+export function reliefPixels(rgba, width, height, pitch, grain, abrasive) {
   const count = width * height;
   const luma = new Float32Array(count), heights = new Float32Array(count);
-  const packed = new Uint8Array(4 * count);
+  const packed = new Uint8Array(2 * count);
   for (let i = 0; i < count; i++) {
     luma[i] = .21 * rgba[4*i] + .72 * rgba[4*i+1] + .07 * rgba[4*i+2];
   }
@@ -81,39 +82,33 @@ export function reliefPixels(rgba, width, height, pitch, peak, grain, abrasive) 
     }
   }
   packChips(heights, width, height, grain/pitch, abrasive);
-  if (abrasive) {
-    // Larger patches of exposed aggregate in the Abrasive photos should
-    // read as a single face. Compare their smooth cores to the surrounding
-    // cement and lift the whole inclusion, retaining the fine surface pits.
-    const reach = Math.round(1.35 * grain / pitch);
-    for (let y = 0; y < height; y++) {
-      const above = ((y+height-reach)%height)*width, below = ((y+reach)%height)*width;
-      const up = ((y+height-1)%height)*width, down = ((y+1)%height)*width;
-      for (let x = 0; x < width; x++) {
-        const i = y*width+x;
-        const l = (x+width-reach)%width, r = (x+reach)%width;
-        const core = (luma[i]*2 + luma[up+x] + luma[down+x]
-          + luma[x?i-1:i+width-1] + luma[x+1<width?i+1:i-width+1])/6;
-        const surround = (luma[above+l]+luma[above+x]+luma[above+r]
-          +luma[below+l]+luma[below+x]+luma[below+r]+luma[y*width+l]+luma[y*width+r])/8;
-        const contrast = Math.abs(core-surround);
-        const exposed = contrast*contrast / (contrast*contrast + 22*22);
-        heights[i] += exposed * (1 - heights[i]) * .46;
-      }
+  // Lift each photographed inclusion as a single face. Look further
+  // out on Abrasive where larger patches of mineral interrupt the cement.
+  const reach = Math.round((abrasive ? 1.35 : .84) * grain / pitch);
+  for (let y = 0; y < height; y++) {
+    const above = ((y+height-reach)%height)*width, below = ((y+reach)%height)*width;
+    const up = ((y+height-1)%height)*width, down = ((y+1)%height)*width;
+    for (let x = 0; x < width; x++) {
+      const i = y*width+x;
+      const l = (x+width-reach)%width, r = (x+reach)%width;
+      const core = (luma[i]*2 + luma[up+x] + luma[down+x]
+        + luma[x?i-1:i+width-1] + luma[x+1<width?i+1:i-width+1])/6;
+      const surround = (luma[above+l]+luma[above+x]+luma[above+r]
+        +luma[below+l]+luma[below+x]+luma[below+r]+luma[y*width+l]+luma[y*width+r])/8;
+      const contrast = Math.abs(core-surround);
+      const exposed = contrast*contrast / (contrast*contrast + 22*22);
+      heights[i] += exposed * (1 - heights[i]) * .46;
     }
   }
-  const slope = peak / (2 * pitch);
-  const encode = v => Math.round(128 + 127 * Math.max(-1, Math.min(1, v)));
+  // Linear RG8 stores only height and cavity. No biased normal channels.
   for (let y = 0; y < height; y++) {
     const up = ((y+height-1) % height) * width, down = ((y+1) % height) * width;
     for (let x = 0; x < width; x++) {
-      const i = y * width + x, j = 4 * ((height-1-y)*width + x);
+      const i = y * width + x, j = 2 * ((height-1-y)*width + x);
       const l = heights[x ? i-1 : i+width-1], r = heights[x+1 < width ? i+1 : i-width+1];
       const t = heights[up+x], b = heights[down+x], h = heights[i];
-      packed[j] = encode((l-r)*slope);
-      packed[j+1] = encode((b-t)*slope);
-      packed[j+2] = Math.round(255*h);
-      packed[j+3] = Math.round(255*Math.min(1, Math.max(0, (l+r+t+b)*.25 - h) + .46*Math.max(0, .54-h)));
+      packed[j] = Math.max(1, Math.round(255*h));
+      packed[j+1] = Math.round(255*Math.min(1, Math.max(0, (l+r+t+b)*.25 - h) + .46*Math.max(0, .54-h)));
     }
   }
   return packed;
