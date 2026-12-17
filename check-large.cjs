@@ -18,7 +18,7 @@ const fs=require('node:fs');
       page.on('pageerror',e=>errors.push(e.message));
       page.on('console',m=>{if(m.type()==='error')errors.push(m.text())});
       const origin='http://127.0.0.1:8000/';
-      await page.route('**/*',r=>r.request.url().startsWith(origin)?r.continue():r.abort());
+      await page.route('**/*',r=>r.request().url().startsWith(origin)?r.continue():r.abort());
       await page.addInitScript(()=>{
         localStorage.setItem('brikers-analytics-consent-v1','denied');
         const raf=window.requestAnimationFrame.bind(window);
@@ -29,14 +29,15 @@ const fs=require('node:fs');
       });
       page.setDefaultTimeout(150000);
       await page.goto(origin+'?'+new URLSearchParams({product,main,pattern,kerb:'quadro8',border:'quadro-signature-black-marble'}),{waitUntil:'domcontentloaded'});
-      await page.waitForFunction(()=>window.BrikersStudio?.selection()?.product && window.stepRender && document.querySelector('#loading').classList.contains('done'));
+      await page.waitForFunction(()=>window.BrikersStudio?.selection()?.product && window.stepRender && document.querySelector('#loading').classList.contains('done'),null,{polling:250});
+      console.log("loaded",product,main);
       const selection=await page.evaluate(()=>BrikersStudio.selection());
       assert.equal(selection.product.id,product);
       assert.deepEqual(selection.colours.map(c=>c.id),[main]);
       await page.waitForTimeout(500);
       const {frame,preview,error}=await page.evaluate(()=>{
         const c=document.querySelector('#scene'),gl=c.getContext('webgl2');
-        stepRender();stepRender();
+        stepRender();stepRender();stepRender();
         const crop=document.createElement('canvas');
         crop.width=c.width;
         crop.height=Math.round(.36*c.height);
