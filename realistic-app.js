@@ -17,7 +17,7 @@ import {createGarageTufts} from './garage-grass.js';
 import {prepareAggregate, setAggregateRelief, signatureSource} from './signature-surface.js';
 import {enableStandardTone} from './standard-tone.js';
 import {enableColourmixGrain, loadColourmixGrain} from './colourmix-grain.js';
-import { scenePixelRatio, SCENE_QUALITY, fitHouseShadows, perspectiveView, TALL_VIEW, WIDE_VIEW } from './scene-quality.js';
+import { scenePixelRatio, SCENE_QUALITY, fitHouseShadows, overheadView, perspectiveView, TALL_VIEW, WIDE_VIEW } from './scene-quality.js';
 import { loadTestHouse, makeTestHouseSand } from './test-house.js';
 import { createPavingBuilder } from './paving-build-client.js';
 import { IA_COLORS } from './ia-profile.js';
@@ -40,8 +40,7 @@ import { ECO_BED, gravelMaterial, createEcoDetails } from './eco-fill.js';
 import { PAVING_JOINT_WIDTH, JOINT_FILL_COLOR, jointFillLevel, jointSandPixels } from './paving-joints.js';
 import { enableJointShade } from './joint-shade.js?v=paths1';
 import { enablePlainStones, PLAIN_STONE_STRENGTH } from './plain-stone.js';
-import { createStillFrame, STILL_OFFSETS, halton } from './still-frame.js';
-import { BEAUTY, createBeautySky, createAccumulator, skyDirection } from './beauty-render.js';
+import { createStillFrame, STILL_OFFSETS } from './still-frame.js';
 import { installStudioServices } from './studio-services.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -218,7 +217,7 @@ if(!restored&&!['product','main','border','kerb','pattern','colourLayout','extra
   state.product='prizma6Classic';state.kerb='quadro6';
   rememberedPatterns.prizma6Classic='vertical-grid';
 }
-if(['perspective','overhead','kerb'].includes(query.get('camera')))state.camera=query.get('camera');
+if(['overhead','kerb'].includes(query.get('camera')))state.camera=query.get('camera');
 for (const key of ['main','border']) if (colorIds.includes(query.get(key))) state[key] = query.get(key);
 state.product=availableProduct(query.get('product'))??state.product;
 // Legacy house parameters are ignored: every link opens the current house.
@@ -321,7 +320,7 @@ let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
 let composer, ssaoPass, lensPass, concreteGrain, yardLight=null;
 const skyOcclusion=createSkyOcclusion(),houseLight=createHouseLight();
-let stillFrame=null, nextStillFrame=0, beautySky=null, beautyAccum=null, beauty=null;
+let stillFrame=null, nextStillFrame=0;
 const stillSize=new THREE.Vector2();
 let pavingBuilder,pavingRevision=0,landscapeModel,shadowFraming,sceneReady=false,pavingLoading=false;
 const textures = new Map();
@@ -552,7 +551,7 @@ function updateUI() {
     button.querySelector('.color-chip').style.backgroundImage=`url("${colorSwatch(chip)}")`;
   }
   for (const button of $$('[data-camera]')) {
-    const active = state.mode === 'yard' && button.dataset.camera === state.camera;
+    const active = state.mode === 'yard' && button.dataset.camera === (state.camera === 'perspective' ? 'garden' : state.camera);
     button.classList.toggle('active',active); button.setAttribute('aria-pressed',String(active));
     button.disabled = state.mode === 'product';
   }
@@ -578,7 +577,7 @@ function updateUI() {
   $('#interaction-hint').textContent = state.camera==='kerb'
     ? 'Pasirinkite borto modelį ir spalvą'
     : 'Spauskite dangą arba bortus';
-  $('#paving-hotspot').hidden = state.mode === 'product';
+  $('#paving-hotspot').hidden = state.mode === 'product' || state.camera !== 'perspective';
 }
 
 function chooseZone(zone, announce=false) {
@@ -919,9 +918,8 @@ function pavingMaterial(id){
   return extraPavingMaterials.get(id);
 }
 
-// Camera positions the fixed views can take, as segments: wide and tall screens move
-// the kerb and overhead cameras closer (setCamera). Whole stones far from all of them
-// get lighter meshes (stone-lod.js).
+// Keep the old close overhead segment as a conservative detail budget for the
+// wider framing. Whole stones far from every segment get lighter meshes (stone-lod.js).
 let pavingViews=null;
 function stoneLodViews(presets){
   const closer=(name,nearest)=>{
@@ -1059,6 +1057,8 @@ function updatePavingShadows(){
 }
 
 function setCamera(presetName,force=false) {
+  // Keep the 3D yard available behind Kiemas if the photograph failed to load.
+  if(presetName==='garden'&&!gardenView)presetName='perspective';
   const garden=presetName==='garden'&&gardenView;
   const preset=testHouse?.info.presets[presetName];if(!garden&&!preset)return;
   if(!force&&presetName===state.camera)return;
@@ -1071,12 +1071,12 @@ function setCamera(presetName,force=false) {
   }
   camera.layers.set(0);
   let target,position;
-  if(presetName==='perspective'){let fov;({target,offset:position,fov}=perspectiveView(aspect));camera.fov=fov;}
-  else{
+  if(presetName==='perspective'||presetName==='overhead'){
+    const frame=presetName==='overhead'?overheadView(aspect):perspectiveView(aspect);
+    target=frame.target;position=frame.offset;camera.fov=frame.fov;
+  }else{
     target=new THREE.Vector3(...preset.target);position=new THREE.Vector3(...preset.position).sub(target);
-    // Keep the close crops from widening on landscape and fullscreen views.
-    position.multiplyScalar(presetName==='overhead'?Math.min(1,1.1/aspect)
-      :presetName==='kerb'?Math.min(1,1.8/aspect):Math.max(1,.95/aspect));
+    position.multiplyScalar(presetName==='kerb'?Math.min(1,1.8/aspect):Math.max(1,.95/aspect));
   }
   position.add(target);
   camera.updateProjectionMatrix();
@@ -1119,7 +1119,7 @@ function renderPreview(sample=0){
   lensPass.uniforms.vignette.value=state.camera==='overhead'?LENS.vignette*.4:LENS.vignette;
   if(sample){
     offsetCamera(...STILL_OFFSETS[sample]);ssaoPass.hold=lensPass.hold=true;
-  }else{skyOcclusion.cover(yardScene,testHouse.root);beautySky.cover(yardScene);}
+  }else{skyOcclusion.cover(yardScene,testHouse.root);}
   composer.render();
   if(sample){offsetCamera();ssaoPass.hold=lensPass.hold=false;}
   stillFrame.add(composer.readBuffer,sample);stillFrame.show();showGarden();
@@ -1163,98 +1163,7 @@ function renderScene(){
   stillFrame.show();showGarden();
 }
 
-// "Gražus vaizdas" (beauty-render.js): the view as it stands, averaged over many frames,
-// each with its own sub-pixel shift, point of the sun's disc and two sky directions.
-// Any change of the view (requestRender) ends it and the usual picture returns.
-const beautyLimits={seconds:BEAUTY.seconds,min:BEAUTY.minSamples,max:BEAUTY.maxSamples};
-const beautyDirections=[new THREE.Vector3(),new THREE.Vector3()],beautySun=new THREE.Vector3();
-function startBeauty(){
-  if(!composer||!sceneReady||pavingLoading||beauty)return;
-  if(animation){camera.position.copy(animation.to);controls.target.copy(animation.targetTo);animation=null;controls.update();}
-  // The usual still frames stop; this picture takes over the canvas.
-  nextStillFrame=stillFrameCount();
-  beautyAccum??=createAccumulator(renderer);
-  const target=shadowLight.target.position,offset=shadowLight.position.clone().sub(target);
-  const distance=offset.length(),dir=offset.normalize();
-  const side=new THREE.Vector3().crossVectors(dir,new THREE.Vector3(0,1,0)).normalize(),up=new THREE.Vector3().crossVectors(side,dir);
-  beauty={sample:0,total:0,shown:false,done:false,frame:0,measured:0,
-    saved:{sun:shadowLight.position.clone(),sky:skyOcclusion.uniforms.skyStrength.value,house:houseLight.uniforms.houseSkyStrength.value},
-    sun:{dir,distance,side,up}};
-  // The sky directions replace both baked sky maps; the sun's disc replaces most of the
-  // soft-shadow filter.
-  skyOcclusion.uniforms.skyStrength.value=0;houseLight.uniforms.houseSkyStrength.value=0;
-  beautySky.uniforms.beautyOn.value=1;
-  fitSunPenumbra(shadowLight,SUN_ANGULAR_RADIUS*.35);
-  lensPass.enabled=false;
-  updateBeautyButton();
-  beauty.frame=requestAnimationFrame(beautyFrame);
-}
-function beautySample(index){
-  const {dir,distance,side,up}=beauty.sun;
-  offsetCamera(halton(index+1,2)-.5,halton(index+1,3)-.5);
-  // A point of the sun's disc, spread evenly over the frames.
-  const radius=SUN_ANGULAR_RADIUS*Math.sqrt(halton(index+1,5)),angle=2*Math.PI*halton(index+1,7);
-  beautySun.copy(dir).addScaledVector(side,radius*Math.cos(angle)).addScaledVector(up,radius*Math.sin(angle)).normalize();
-  beautySky.render(renderer,yardScene,[skyDirection(2*index,beautyDirections[0]),skyDirection(2*index+1,beautyDirections[1])],[paving]);
-  shadowLight.position.copy(shadowLight.target.position).addScaledVector(beautySun,distance);
-  shadowLight.shadow.needsUpdate=true;
-  camera.updateMatrixWorld();
-  beautySky.uniforms.beautyViewInverse.value.copy(camera.matrixWorld);
-  ssaoPass.hold=index>0;
-  composer.render();
-  beautyAccum.add(composer.readBuffer,index);
-}
-function showBeauty(){
-  lensPass.renderToScreen=true;lensPass.hold=false;
-  lensPass.render(renderer,null,beautyAccum.target);
-  lensPass.renderToScreen=false;showGarden();
-}
-function beautyFrame(){
-  if(!beauty||beauty.done)return;
-  try{beautySample(beauty.sample++);}
-  catch(error){console.warn('Gražus vaizdas:',error);endBeauty();requestRender();toast('Nepavyko paruošti gražaus vaizdo.');return;}
-  // Frames are counted for a few seconds of this device's own speed.
-  if(beauty.sample===2)beauty.measured=performance.now();
-  if(beauty.sample===6){
-    const each=(performance.now()-beauty.measured)/4;
-    beauty.total=Math.max(beautyLimits.min,Math.min(beautyLimits.max,Math.round(beautyLimits.seconds*1000/Math.max(1,each))));
-  }
-  if(beauty.sample>=Math.min(BEAUTY.firstShown,beauty.total||Infinity)){showBeauty();beauty.shown=true;}
-  canvas.dataset.beautyFrames=beauty.sample;
-  if(beauty.total&&beauty.sample>=beauty.total){
-    restoreAfterBeauty();beauty.done=true;canvas.dataset.beautyDone='1';
-    updateBeautyButton();toast('Gražus vaizdas paruoštas. Jį galite atsisiųsti.');
-    return;
-  }
-  updateBeautyButton();
-  beauty.frame=requestAnimationFrame(beautyFrame);
-}
-function restoreAfterBeauty(){
-  cancelAnimationFrame(beauty.frame);
-  offsetCamera();
-  shadowLight.position.copy(beauty.saved.sun);
-  fitSunPenumbra(shadowLight,SUN_ANGULAR_RADIUS);
-  skyOcclusion.uniforms.skyStrength.value=beauty.saved.sky;houseLight.uniforms.houseSkyStrength.value=beauty.saved.house;
-  beautySky.uniforms.beautyOn.value=0;
-  lensPass.enabled=true;ssaoPass.hold=false;ssaoPass.invalid=true;
-}
-function endBeauty(){
-  if(!beauty)return;
-  if(!beauty.done)restoreAfterBeauty();
-  beauty=null;delete canvas.dataset.beautyFrames;delete canvas.dataset.beautyDone;
-  updateBeautyButton();
-}
-function updateBeautyButton(){
-  const button=$('#beauty-render');if(!button)return;
-  const running=!!beauty&&!beauty.done,share=running?Math.min(1,beauty.sample/(beauty.total||beautyLimits.max)):0;
-  button.classList.toggle('running',running);button.classList.toggle('done',!!beauty?.done);
-  button.style.setProperty('--progress',`${Math.round(share*100)}%`);
-  button.setAttribute('aria-pressed',beauty?.done?'true':'false');
-  $('#beauty-label').textContent=running?`Ruošiama ${Math.round(share*100)} %`:'Gražus vaizdas';
-}
-
 function requestRender() {
-  if(beauty)endBeauty();
   nextStillFrame=0;
   if(frameRequested || !renderer) return;
   frameRequested=true;requestAnimationFrame(renderFrame);
@@ -1316,7 +1225,7 @@ function installInteraction() {
     }
     setCamera(preset);
   }));
-  $('#reset-view').addEventListener('click',()=>setCamera(state.mode==='product'?'product':gardenView?'garden':'perspective'));
+  $('#reset-view').addEventListener('click',()=>setCamera(state.mode==='product'?'product':'garden'));
   $('#paving-hotspot').addEventListener('click',()=>{
     chooseZone('main',true);
     $$('#color-grid .color-button').find(button=>button.getAttribute('aria-pressed')==='true')?.focus({preventScroll:true});
@@ -1343,14 +1252,10 @@ function installInteraction() {
     try {if(document.fullscreenElement)await document.exitFullscreen();else await $('.viewer-wrap').requestFullscreen();}
     catch {toast('Ši naršyklė nepalaiko viso ekrano režimo.');}
   });
-  // A second press (while drawing or after) returns to the usual view.
-  $('#beauty-render').addEventListener('click',()=>{if(beauty)requestRender();else startBeauty();});
   $('#download-image').addEventListener('click',()=>{
-    // A finished (or well started) beauty picture is saved as it is; otherwise the usual one.
-    const pretty=!!beauty?.shown;
-    if(pretty)showBeauty();else{if(beauty)endBeauty();renderScene();}
+    renderScene();
     canvas.toBlob(blob=>{if(!blob){toast('Nepavyko paruošti vaizdo.');return;}
-      const link=document.createElement('a');link.download=`brikers-${state.product}-${state.main}-${state.border}${pretty?'-grazus':''}.png`;link.href=URL.createObjectURL(blob);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);toast('Vaizdas paruoštas atsisiųsti.');
+      const link=document.createElement('a');link.download=`brikers-${state.product}-${state.main}-${state.border}.png`;link.href=URL.createObjectURL(blob);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),3000);toast('Vaizdas paruoštas atsisiųsti.');
     },'image/png');
   });
   $('#save-config').addEventListener('click',()=>{
@@ -1390,7 +1295,6 @@ async function init() {
   renderer.setPixelRatio(scenePixelRatio(view.clientWidth,view.clientHeight,devicePixelRatio,{compact:mobileControls.compact}));renderer.outputColorSpace=THREE.SRGBColorSpace;
   renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-  beautySky=createBeautySky({compact:mobileControls.compact});
   yardScene=new THREE.Scene();yardScene.background=new THREE.Color('#dce5e4');yardScene.fog=null;
   concreteGrain=createConcreteGrain();realismNormal=makeMineralNormal();
   garageLight=createGarageDaylight();
@@ -1409,7 +1313,6 @@ async function init() {
     buildHouse(),paletteReady,
     loadGardenView().then(view=>{gardenView=view;}).catch(error=>{
       console.warn('Kiemo panorama nepasiekiama.',error);
-      $('[data-camera="garden"]').hidden=true;
       if(state.camera==='garden')state.camera='perspective';
     })
   ]);
@@ -1419,7 +1322,7 @@ async function init() {
   const sourceSun=new THREE.Vector3(...lighting.sunDirection);
   const sourceAzimuth=Math.atan2(sourceSun.z,sourceSun.x),desiredAzimuth=Math.atan2(14,-12);
   const environmentYaw=sourceAzimuth-desiredAzimuth;
-  // Light the front yard (all four views) like the main studio; a sun behind the house left the traced drive in shade.
+  // Light the front yard (all three views) like the main studio; a sun behind the house left the traced drive in shade.
   const sunElevation=THREE.MathUtils.degToRad(30);
   afternoonSky(outdoorHDR,Math.asin(sourceSun.y),sunElevation);
   yardScene.environment=outdoorHDR;yardScene.environmentIntensity=.60;

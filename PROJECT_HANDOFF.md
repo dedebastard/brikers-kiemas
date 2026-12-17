@@ -2,7 +2,17 @@
 
 ## Resume here · 2026-12-17
 
-### Kiemas · Live walks, joint contrast and tree shadows
+### Three yard views · Wider overhead framing
+
+[codex/yard-three-views](https://github.com/dedebastard/brikers-kiemas/tree/codex/yard-three-views) starts at [bc03521](https://github.com/dedebastard/brikers-kiemas/commit/bc03521886fef54894d963d7e4e7829da1b39d59) from [PR #36](https://github.com/dedebastard/brikers-kiemas/pull/36). In Claude Code or Codex, check current main, open PRs and Pages status before branching.
+
+- Only “Kiemas” (default and reset), “Iš viršaus” and “Bortai iš arti” are selectable. Links with `?camera=perspective` now open “Kiemas”. The older 3D perspective remains an internal fallback if the panorama fails. The kerb close-up, catalogue, product choices and live garden paths are unchanged.
+- [overheadView](scene-quality.js) frames the drive, planted island, path and garage edge, with more lateral space for the side walk on wide screens. Fit the camera to the **viewer** aspect ratio, including after resize. The old overhead preset still provides a conservative mesh detail range. The mobile row has three equal columns. Short desktop windows can shrink the studio to 320 CSS pixels tall.
+- [realistic-app.js](realistic-app.js) no longer loads the manual “Gražus vaizdas” pass. Its standalone module and accumulator test remain in the repository. The usual 16-frame smoothing on supported devices and PNG download still run. The entry script, scene quality module and both updated stylesheets use `?v=views3`.
+- All 36 tests passed with Node 24, Playwright and Chromium via `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs`. [Camera tests](tests/garden.test.mjs) cover framing across 11 aspect ratios. [Control tests](tests/yard-controls.test.cjs) check layout with mouse and touch input. Recheck [the overhead view](https://dedebastard.github.io/brikers-kiemas/?camera=overhead&v=views3) after any house, kerb or camera changes. Switch colours and patterns, open the kerb close-up and reset.
+- Chromium checks included grey and red Prizma, white Soho, changing patterns, the blocked panorama fallback, saved selection, cart, EKO and phone, tablet and desktop layouts. The exported 1200 × 760 PNG matched the settled overhead frame byte for byte. Physical iOS and Android performance remains unverified.
+
+### Previous release · Kiemas · Live walks, joint contrast and tree shadows
 
 [codex/garden-paths](https://github.com/dedebastard/brikers-kiemas/tree/codex/garden-paths) starts at [92acf50](https://github.com/dedebastard/brikers-kiemas/commit/92acf5046747ffaf7fbe5bbc4150f0ed09448812), the deployed [PR #35](https://github.com/dedebastard/brikers-kiemas/pull/35). Check main, open PRs and Pages deployment before continuing in Claude Code or Codex.
 

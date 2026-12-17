@@ -14,7 +14,7 @@ registerHooks({resolve(id, context, next) {
 }});
 const { createGarden, createMeadow } = await import('../planting.js');
 const { createGardenBeds } = await import('../garden-beds.js');
-const { fitHouseShadows, perspectiveView } = await import('../scene-quality.js');
+const { fitHouseShadows, overheadView, perspectiveView } = await import('../scene-quality.js');
 const plan = JSON.parse(readFileSync(new URL('../assets/test-house-layout.json', import.meta.url)));
 const paving = createHouseSurface(plan.pavingTriangles);
 
@@ -110,5 +110,25 @@ test('the overview frames the comparison area from portrait to ultra-wide', () =
       const p = new T.Vector3(4.79 + 4.01 * i / 100, 0, 10.07).project(camera);
       assert.ok(p.x < -1 || p.y < -1, width + '×' + height);
     }
+  }
+});
+
+test('overhead frames planting and paths alongside the drive across screen shapes', () => {
+  for (const aspect of [.4, .53, .6, .84, 1, 1.3, 1.58, 1.8, 2.4, 2.9, 3.56]) {
+    const { target, offset, fov } = overheadView(aspect);
+    const camera = new T.PerspectiveCamera(fov, aspect, .025, 250);
+    camera.position.copy(offset).add(target);
+    camera.lookAt(target);
+    camera.updateMatrixWorld();
+    const project = (x, z) => new T.Vector3(x, .06, z).project(camera);
+    const landmarks = [['drive', 10.5, 3.3], ['bed', 7.35, 3.4], ['connector', 8, 1.3]];
+    if (aspect >= 1.3) landmarks.push(['side path', 3.3, 3.6]);
+    for (const [name, x, z] of landmarks) {
+      assert.equal(paving.contains(x, z), name !== 'bed');
+      const p = project(x, z);
+      assert.ok(Math.max(Math.abs(p.x), Math.abs(p.y)) < .95 && Math.abs(p.z) < 1, name + ' at ' + aspect);
+    }
+    // Hide the unfinished edge of the planting at the front of the model.
+    for (const x of [4.79, 8.8]) assert.ok(project(x, 10.07).y < -1);
   }
 });
