@@ -2,7 +2,17 @@
 
 ## Resume here · 2026-12-17
 
-### Signature exposure bands on large slabs
+### First view · Kiemas
+
+[codex/garden-view](https://github.com/dedebastard/brikers-kiemas/tree/codex/garden-view) starts at [8ca3009](https://github.com/dedebastard/brikers-kiemas/commit/8ca30091871296fb047a8c6763fa5c0609bb0a33), the deployed [PR #34](https://github.com/dedebastard/brikers-kiemas/pull/34). Check current main, open PRs and Pages deployment before continuing in Claude Code or Codex.
+
+- The initial camera and reset now open “Kiemas”. A fresh visit uses grey Prizma 6 Classic with a vertical grid and grey QUADRO 6 to match the reference. Stored designs and links keep their selected products. [Reproduce the sample](https://dedebastard.github.io/brikers-kiemas/?product=prizma6Classic&main=grey&pattern=vertical-grid&kerb=quadro6&border=quadro-grey&colourLayout=single&v=yard1). “Bendras vaizdas” retains the existing 3D yard. Explicit camera links support `perspective`, `overhead` and `kerb`.
+- [garden-view.js](garden-view.js) registers the existing Three.js driveway and kerb meshes to a fixed [1821 × 864 WebP](assets/garden-view.webp) derived from the approved garden image. The house, plants and secondary paths remain part of that image. Layer 2 shows the configured drive, joint fill, EKO details and kerbs. Layer 0 remains available for the other cameras. Filtered light and shade from the plate fall on the new paving. A failed image load hides the garden option and falls back to the original perspective.
+- Keep camera calibration, garage threshold, kerb projection and pointer mask aligned. The kerb run starts at (8.79624, 10.07005) in the current layout. A replacement image or house layout requires recalibration. The crop and subpixel offsets must agree in preview, beauty mode and export. The entry and mobile stylesheet are versioned with `?v=yard1`.
+- All 32 tests passed with Node 24, Playwright and Chromium via `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs`. [Garden tests](tests/garden-view.test.mjs) cover framing across nine aspect ratios, layer visibility and driveway boundaries across kerb profiles.
+- Chromium checks under the Pages subpath covered widths from 320 to 1560 px, colour and pattern changes, kerbs, cart, saved selection, all four views, EKO Garden 400, Soho White Marble, beauty mode, PNG export and a blocked WebP. Change grey to red and confirm only the drive changes. Next QA should check real phone and iPad performance and framing. Making the secondary paths editable in this camera would require separate calibrated masks and geometry.
+
+### Previous release · Signature exposure bands on large slabs
 
 [codex/signature-uniformity](https://github.com/dedebastard/brikers-kiemas/tree/codex/signature-uniformity) starts at [42ebd2b](https://github.com/dedebastard/brikers-kiemas/commit/42ebd2bc0992fc58aab3610305a606028d8d708a), the deployed [PR #33](https://github.com/dedebastard/brikers-kiemas/pull/33). Check current main, open PRs and Pages status before continuing in Claude Code or Codex.
 

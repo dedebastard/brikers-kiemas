@@ -10,7 +10,7 @@
   <link rel="preload" href="./assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./product-picker.css">
-  <link rel="stylesheet" href="./mobile.css">
+  <link rel="stylesheet" href="./mobile.css?v=yard1">
   <link rel="stylesheet" href="./cart.css">
   <script src="./studio-config.js"></script>
   <script type="importmap">
@@ -59,11 +59,11 @@
       <section class="step step-product" id="step-product" aria-labelledby="product-step-title">
         <div class="step-head">
           <h2 id="product-step-title">Gaminys</h2>
-          <span class="step-value" id="product-category">Nestandartinės formos</span>
+          <span class="step-value" id="product-category">Stačiakampis</span>
         </div>
         <button type="button" class="product-card" id="product-browse" aria-expanded="false" aria-controls="product-picker">
-          <svg class="product-mark" viewBox="0 0 72 66" aria-hidden="true"><defs><pattern id="hex-texture" patternUnits="objectBoundingBox" width="1" height="1"><image id="hex-image" href="./assets/plain-photo-grey-swatch.webp" x="0" y="0" width="72" height="66" preserveAspectRatio="xMidYMid slice"/></pattern></defs><path id="product-fill" fill-rule="evenodd" d="M18 4h36l17 29-17 29H18L1 33Z" fill="url(#hex-texture)"/><path id="product-outline" d="M18 4h36l17 29-17 29H18L1 33Z" fill="none" stroke="#1f2321" stroke-opacity=".14"/><path id="product-relief" d="" fill="#fff" fill-opacity=".18" stroke="#252525" stroke-opacity=".45" stroke-width=".6"/></svg>
-          <span class="product-copy"><strong id="product-name">Victorian 6 Modern</strong><small id="product-dimensions">230 × 200 × 60 mm</small></span>
+          <svg class="product-mark" viewBox="0 0 72 66" aria-hidden="true"><defs><pattern id="hex-texture" patternUnits="objectBoundingBox" width="1" height="1"><image id="hex-image" href="./assets/plain-photo-grey-swatch.webp" x="0" y="0" width="72" height="66" preserveAspectRatio="xMidYMid slice"/></pattern></defs><path id="product-fill" fill-rule="evenodd" d="M3 16.5H69V49.5H3Z" fill="url(#hex-texture)"/><path id="product-outline" d="M3 16.5H69V49.5H3Z" fill="none" stroke="#1f2321" stroke-opacity=".14"/><path id="product-relief" d="" fill="#fff" fill-opacity=".18" stroke="#252525" stroke-opacity=".45" stroke-width=".6"/></svg>
+          <span class="product-copy"><strong id="product-name">Prizma 6 Classic</strong><small id="product-dimensions">200 × 100 × 60 mm</small></span>
           <span class="product-change">Keisti<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="m9.5 6 6 6-6 6"/></svg></span>
         </button>
         <section class="product-picker" id="product-picker" aria-labelledby="product-picker-title">
@@ -83,10 +83,10 @@
       <section class="step step-pattern pattern-field" id="step-pattern" aria-labelledby="pattern-label">
         <div class="step-head">
           <h2 id="pattern-label">Klojimo raštas</h2>
-          <span class="step-value" id="pattern-value" aria-live="polite">Šešiakampių elementų tinklas</span>
+          <span class="step-value" id="pattern-value" aria-live="polite">Išilginis tinklas</span>
         </div>
         <div id="pattern-grid" class="pattern-grid" role="group" aria-labelledby="pattern-label">
-          <button class="pattern-button" type="button" aria-pressed="true" disabled><span class="pattern-chip"><img src="./assets/laying-patterns/victorian-hexagons.webp" alt="" width="252" height="168"></span><span class="pattern-name">Šešiakampių elementų tinklas</span></button>
+          <button class="pattern-button" type="button" aria-pressed="true" disabled><span class="pattern-chip"><img src="./assets/laying-patterns/prizma6Classic-vertical-grid.webp" alt="" width="252" height="168"></span><span class="pattern-name">Išilginis tinklas</span></button>
         </div>
         <p id="pattern-note" class="small-help pattern-note">Šiam gaminiui taikomas vienas raštas.</p>
       </section>
@@ -113,7 +113,7 @@
           <span class="step-value" id="kerb-colour-value" aria-live="polite">Pilka</span>
         </div>
         <div class="select-wrap">
-          <select id="kerb-select" class="product-select" aria-labelledby="kerb-label"><option value="quadroLow">QUADRO žemas · 1000 × 149 × 220 mm</option><option value="quadro6">QUADRO 6 · 1000 × 59 × 200 mm</option><option value="quadro8">QUADRO 8 · 1000 × 80 × 200 mm</option><option value="kerbstone5">Kerbstone 5 · 1000 × 50 × 200 mm</option><option value="ia8">Kerbstone 8 · 1000 × 80 × 200 mm</option><option value="velo8">Velo 8 · 1000 × 80 × 200 mm</option><option value="quadroHigh">QUADRO aukštas · 1000 × 149 × 300 mm</option></select>
+          <select id="kerb-select" class="product-select" aria-labelledby="kerb-label"><option value="quadroLow">QUADRO žemas · 1000 × 149 × 220 mm</option><option value="quadro6" selected>QUADRO 6 · 1000 × 59 × 200 mm</option><option value="quadro8">QUADRO 8 · 1000 × 80 × 200 mm</option><option value="kerbstone5">Kerbstone 5 · 1000 × 50 × 200 mm</option><option value="ia8">Kerbstone 8 · 1000 × 80 × 200 mm</option><option value="velo8">Velo 8 · 1000 × 80 × 200 mm</option><option value="quadroHigh">QUADRO aukštas · 1000 × 149 × 300 mm</option></select>
           <svg class="ico select-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9.5 6 6 6-6"/></svg>
         </div>
         <div id="kerb-color-grid" class="color-grid kerb-color-grid" role="group" aria-label="Bortų spalvos"></div>
@@ -123,7 +123,7 @@
     </aside>
 
     <section class="viewer-wrap" aria-label="Interaktyvi namo ir kiemo vizualizacija">
-      <div id="viewer"><canvas id="scene" aria-label="3D kiemas su trimis fiksuotais rakursais. Spauskite grindinį, kad pasirinktumėte dangą arba bortus." tabindex="0"></canvas></div>
+      <div id="viewer"><canvas id="scene" aria-label="3D kiemas su keturiais fiksuotais rakursais. Spauskite grindinį, kad pasirinktumėte dangą arba bortus." tabindex="0"></canvas></div>
       <div class="viewer-toolbar">
         <div class="interaction-hint" id="interaction-hint-wrap"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l12.5 6.2-5.6 1.5-2.4 5.6z"/></svg><span id="interaction-hint">Spauskite dangą arba bortus</span></div>
         <div class="viewer-actions">
@@ -138,10 +138,10 @@
 
       <div class="viewer-controls">
         <div class="selection-card" aria-label="Jūsų pasirinkimas">
-          <div class="selection-item"><span class="mini-texture" id="main-swatch" aria-hidden="true"></span><span class="selection-copy"><strong id="main-color-name">Pilka</strong><small id="current-pattern" aria-live="polite">Šešiakampių elementų tinklas</small></span></div>
-          <div class="selection-item"><span class="mini-texture" id="border-swatch" aria-hidden="true"></span><span class="selection-copy"><strong id="border-color-name">QUADRO žemas · Pilka</strong><small>Bortai</small></span></div>
+          <div class="selection-item"><span class="mini-texture" id="main-swatch" aria-hidden="true"></span><span class="selection-copy"><strong id="main-color-name">Pilka</strong><small id="current-pattern" aria-live="polite">Išilginis tinklas</small></span></div>
+          <div class="selection-item"><span class="mini-texture" id="border-swatch" aria-hidden="true"></span><span class="selection-copy"><strong id="border-color-name">QUADRO 6 · Pilka</strong><small>Bortai</small></span></div>
         </div>
-        <div class="camera-views" aria-label="Kameros padėtys"><button type="button" data-camera="perspective" class="active" aria-pressed="true">Bendras vaizdas</button><button type="button" data-camera="overhead" aria-pressed="false">Iš viršaus</button><button type="button" data-camera="kerb" aria-pressed="false">Bortai iš arti</button></div>
+        <div class="camera-views" aria-label="Kameros padėtys"><button type="button" data-camera="garden" class="active" aria-pressed="true">Kiemas</button><button type="button" data-camera="perspective" aria-pressed="false">Bendras vaizdas</button><button type="button" data-camera="overhead" aria-pressed="false">Iš viršaus</button><button type="button" data-camera="kerb" aria-pressed="false">Bortai iš arti</button></div>
       </div>
 
       <p class="paving-busy" id="paving-busy" role="status" hidden><span class="busy-ring" aria-hidden="true"></span>Taikomas pasirinkimas…</p>
@@ -151,7 +151,7 @@
     <div class="mobile-dock">
       <div class="mobile-selection">
         <span class="mobile-selection-mark" aria-hidden="true"></span>
-        <span id="mobile-selection-model">Victorian 6 Modern</span>
+        <span id="mobile-selection-model">Prizma 6 Classic</span>
         <span id="mobile-selection-color">Pilka</span>
       </div>
       <nav class="mobile-choices" aria-label="Kiemo pasirinkimai">
@@ -171,6 +171,6 @@
     </div>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./realistic-app.js?v=seamless1"></script>
+  <script type="module" src="./realistic-app.js?v=yard1"></script>
 </body>
 </html>
