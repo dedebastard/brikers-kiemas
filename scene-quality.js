@@ -21,7 +21,19 @@ export function fitHouseShadows(light,mode){
  return bounds;
 }
 
-// "Bendras vaizdas". Wide screens show the house in three-quarter view with the drive
+// Frame the drive alongside the planted island and crosswalk. Keep the camera
+// almost vertical, looking along the kerb. Limit the footprint to the modelled yard.
+export function overheadView(aspect){
+  const fov=42;
+  const portrait=1-THREE.MathUtils.smoothstep(aspect,.55,1.35);
+  const span=Math.min(9.7+.55*portrait,16.3/aspect);
+  const height=span/(2*Math.tan(THREE.MathUtils.degToRad(fov/2)));
+  const target=new THREE.Vector3(8.55+.45*portrait,.06,Math.min(4.4,.45*span));
+  const offset=new THREE.Vector3(.012,1,.123).multiplyScalar(height);
+  return {target,offset,fov};
+}
+
+// Fallback 3D yard. Wide screens show the house in three-quarter view with the drive
 // filling the lower half. Tall screens (tablets, phones, narrow windows) turn toward
 // the garage drive, so the garage stays whole and the paving stays close; very
 // narrow ones step back a little. Shapes in between blend the two views.

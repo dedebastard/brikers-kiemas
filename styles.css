@@ -38,7 +38,7 @@ svg{display:block}
 .save-button:hover{background:#000}
 
 /* Layout */
-.studio{height:calc(100dvh - var(--topbar));min-height:560px;display:grid;grid-template-columns:var(--panel-width) minmax(0,1fr)}
+.studio{height:calc(100dvh - var(--topbar));min-height:320px;display:grid;grid-template-columns:var(--panel-width) minmax(0,1fr)}
 .panel{display:flex;flex-direction:column;gap:var(--step-gap);overflow-y:auto;padding:var(--panel-pad);background:var(--surface);border-right:1px solid var(--line);scrollbar-width:thin;scrollbar-color:var(--line-strong) transparent}
 
 /* Steps: a quiet heading with the current choice on the right. */
@@ -119,12 +119,6 @@ svg{display:block}
 .viewer-actions{margin-left:auto;display:flex;gap:2px;padding:3px;border-radius:var(--pill);background:var(--glass);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:var(--shadow-sm)}
 .icon-button{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--ink-soft);transition:background .15s}
 .icon-button:hover{background:#1a1c1e0d;color:var(--ink)}
-.beauty-button{position:relative;display:flex;align-items:center;gap:6px;height:34px;padding:0 13px 0 10px;border-radius:var(--pill);color:var(--ink-soft);font-weight:600;white-space:nowrap;overflow:hidden;transition:background .15s,color .15s}
-.beauty-button::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--progress,0%);background:#1a1c1e17;transition:width .25s}
-.beauty-button>*{position:relative}
-.beauty-button:hover{background:#1a1c1e0d;color:var(--ink)}
-.beauty-button.running{color:var(--ink);font-variant-numeric:tabular-nums}
-.beauty-button.done,.beauty-button.done:hover{background:var(--ink);color:#fff}
 
 .viewer-controls{position:absolute;left:18px;right:18px;bottom:18px;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
 .camera-views{display:flex;gap:2px;padding:4px;border-radius:var(--pill);background:var(--glass);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);box-shadow:var(--shadow);pointer-events:auto}

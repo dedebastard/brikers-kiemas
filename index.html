@@ -8,9 +8,9 @@
   <title>Trinkelių kiemo studija · Brikers</title>
   <meta name="claude:search" content="Interaktyvi 3D kiemo trinkelių konfigūratorius: pasirinkite gaminį, klojimo raštą, spalvą ir bortus prie namo modelio. Paving stone yard configurator, 3D driveway planner.">
   <link rel="preload" href="./assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./styles.css">
+  <link rel="stylesheet" href="./styles.css?v=views3">
   <link rel="stylesheet" href="./product-picker.css">
-  <link rel="stylesheet" href="./mobile.css?v=yard1">
+  <link rel="stylesheet" href="./mobile.css?v=views3">
   <link rel="stylesheet" href="./cart.css">
   <script src="./studio-config.js"></script>
   <script type="importmap">
@@ -19,7 +19,6 @@
         "three": "./vendor/three.module.js",
         "three/addons/": "./vendor/",
         "three/examples/jsm/": "./vendor/",
-        "./beauty-render.js": "./beauty-render.js?v=81a4ee3",
         "./cart.js": "./cart.js?v=81a4ee3",
         "./quadro.js": "./quadro.js?v=signature1",
         "./signature-surface.js": "./signature-surface.js?v=seamless1",
@@ -37,7 +36,7 @@
         "./paving-joints.js": "./paving-joints.js?v=retro2",
         "./retro-stone.js": "./retro-stone.js?v=retro2",
         "./yard-paving.js": "./yard-paving.js?v=retro2",
-        "./scene-quality.js": "./scene-quality.js?v=81a4ee3"
+        "./scene-quality.js": "./scene-quality.js?v=views3"
       }
     }
   </script>
@@ -123,11 +122,10 @@
     </aside>
 
     <section class="viewer-wrap" aria-label="Interaktyvi namo ir kiemo vizualizacija">
-      <div id="viewer"><canvas id="scene" aria-label="3D kiemas su keturiais fiksuotais rakursais. Spauskite grindinį, kad pasirinktumėte dangą arba bortus." tabindex="0"></canvas></div>
+      <div id="viewer"><canvas id="scene" aria-label="3D kiemas su trimis fiksuotais rakursais. Spauskite grindinį, kad pasirinktumėte dangą arba bortus." tabindex="0"></canvas></div>
       <div class="viewer-toolbar">
         <div class="interaction-hint" id="interaction-hint-wrap"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4l12.5 6.2-5.6 1.5-2.4 5.6z"/></svg><span id="interaction-hint">Spauskite dangą arba bortus</span></div>
         <div class="viewer-actions">
-          <button type="button" id="beauty-render" class="beauty-button" title="Gražus vaizdas: kokybiškas kadras per kelias sekundes" aria-pressed="false"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3.5l1.7 4.8 4.8 1.7-4.8 1.7L11 16.5l-1.7-4.8L4.5 10l4.8-1.7z"/><path d="M18 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></svg><span id="beauty-label" class="beauty-label">Gražus vaizdas</span></button>
           <button type="button" id="reset-view" class="icon-button" title="Atkurti vaizdą" aria-label="Atkurti vaizdą"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.8 9.5A7.5 7.5 0 1 1 4.5 13"/><path d="M4.5 4.5v5h5"/></svg></button>
           <button type="button" id="download-image" class="icon-button" title="Atsisiųsti vaizdą" aria-label="Atsisiųsti vaizdą"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m20.5 15.5-4.5-4.5-8.5 8"/></svg></button>
           <button type="button" id="fullscreen" class="icon-button" title="Per visą ekraną" aria-label="Per visą ekraną"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 4H4v4.5M15.5 4H20v4.5M4 15.5V20h4.5M20 15.5V20h-4.5"/></svg></button>
@@ -141,7 +139,11 @@
           <div class="selection-item"><span class="mini-texture" id="main-swatch" aria-hidden="true"></span><span class="selection-copy"><strong id="main-color-name">Pilka</strong><small id="current-pattern" aria-live="polite">Išilginis tinklas</small></span></div>
           <div class="selection-item"><span class="mini-texture" id="border-swatch" aria-hidden="true"></span><span class="selection-copy"><strong id="border-color-name">QUADRO 6 · Pilka</strong><small>Bortai</small></span></div>
         </div>
-        <div class="camera-views" aria-label="Kameros padėtys"><button type="button" data-camera="garden" class="active" aria-pressed="true">Kiemas</button><button type="button" data-camera="perspective" aria-pressed="false">Bendras vaizdas</button><button type="button" data-camera="overhead" aria-pressed="false">Iš viršaus</button><button type="button" data-camera="kerb" aria-pressed="false">Bortai iš arti</button></div>
+        <div class="camera-views" role="group" aria-label="Kameros padėtys">
+          <button type="button" data-camera="garden" class="active" aria-pressed="true">Kiemas</button>
+          <button type="button" data-camera="overhead" aria-pressed="false">Iš viršaus</button>
+          <button type="button" data-camera="kerb" aria-pressed="false">Bortai iš arti</button>
+        </div>
       </div>
 
       <p class="paving-busy" id="paving-busy" role="status" hidden><span class="busy-ring" aria-hidden="true"></span>Taikomas pasirinkimas…</p>
@@ -171,6 +173,6 @@
     </div>
   </main>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
-  <script type="module" src="./realistic-app.js?v=paths1"></script>
+  <script type="module" src="./realistic-app.js?v=views3"></script>
 </body>
 </html>
