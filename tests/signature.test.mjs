@@ -30,8 +30,14 @@ test('all paving and QUADRO Signature photos use one grain size except fine Blac
       sources.add(file);
     }
   }
-  assert.equal(sources.size,9);
-  assert.equal(signatureSource('komo-signature-white-pearl'),'daile-signature-white-pearl');
+  assert.equal(sources.size,6);
+  for (const id of ['komo-signature-white-marble','daile-signature-white-marble','signature-white-marble']) {
+    assert.equal(signatureSource(id),'signature-white-marble');
+  }
+  for (const prefix of ['', 'daile-', 'komo-']) {
+    assert.equal(signatureSource(prefix+'signature-white-pearl'),'ia-white-pearl');
+    assert.equal(signatureSource(prefix+'signature-black-marble'),'ia-black-marble');
+  }
   assert.equal(signatureSource('tetris-t-signature-black-pearl'),'signature-black-pearl');
   assert.equal(signatureSource('komo-grey'),'komo-grey');
   assert.equal(aggregateScale('grey.webp',632,271),null);
@@ -59,31 +65,35 @@ test('all Abrasive aliases use the five shared photos at 84% of their original s
 
 test('chips are repeatable and leave more binder exposed on Abrasive', () => {
   const pixels=new Uint8Array(96*108*4).fill(128);
-  const generate=abrasive=>reliefPixels(pixels,96,108,.00035,.00082,.0021,abrasive);
+  const generate=abrasive=>reliefPixels(pixels,96,108,.00035,.0021,abrasive);
   const signature=generate(false), abrasive=generate(true);
   assert.deepEqual(signature,generate(false));
-  const coverage=data=>data.filter((v,i)=>i%4===2 && v>55).length/(96*108);
+  const coverage=data=>data.filter((v,i)=>i%2===0 && v>55).length/(96*108);
   assert.ok(coverage(signature)>.6);
   assert.ok(coverage(abrasive)>.4 && coverage(abrasive)<coverage(signature)-.06);
   for (const data of [signature,abrasive]) {
-    const heights=data.filter((v,i)=>i%4===2);
+    assert.equal(data.length,2*96*108);
+    const heights=data.filter((v,i)=>i%2===0);
+    assert.ok(heights.every(h=>h>0), "zero is reserved for missing height samples");
     assert.ok(new Set(heights).size>150);
-    assert.ok(data.some((v,i)=>i%4===3 && v>100));
+    assert.ok(data.some((v,i)=>i%2===1 && v>100));
   }
 });
 
 test('both pale and dark chips rise above binder with outward slopes in texture coordinates', () => {
   const size=17, pixels=new Uint8Array(size*size*4).fill(128);
-  const offset=(x,y)=>4*((size-y-1)*size+x);
-  const bake=()=>reliefPixels(pixels,size,size,.00035,.00082,.0021,false);
+  const offset=(x,y)=>2*((size-y-1)*size+x);
+  const bake=()=>reliefPixels(pixels,size,size,.00035,.0021,false);
   const binder=bake();
   for (const value of [5,250]) {
     pixels.fill(value,4*(5*size+7),4*(5*size+7)+3);
     const data=bake();
-    assert.ok(data[offset(7,5)+2]>binder[offset(7,5)+2]+50);
-    assert.ok(data[offset(6,5)]<128 && data[offset(8,5)]>128);
-    assert.ok(data[offset(7,4)+1]>128 && data[offset(7,6)+1]<128);
-    assert.ok(data.some((v,i)=>i%4===3 && v>0));
+    assert.ok(data[offset(7,5)]>binder[offset(7,5)]+50);
+    const slopeU=x=>data[offset(x-1,5)]-data[offset(x+1,5)];
+    const slopeV=y=>data[offset(7,y+1)]-data[offset(7,y-1)];
+    assert.ok(slopeU(6)<0 && slopeU(8)>0);
+    assert.ok(slopeV(4)>0 && slopeV(6)<0);
+    assert.ok(data.some((v,i)=>i%2===1 && v>0));
   }
 });
 
@@ -101,7 +111,7 @@ test('switches reuse relief across both lines and leave plain shaders unchanged'
     globalThis.document={createElement:()=>({getContext:()=>({
       drawImage(){},getImageData:(x,y,w,h)=>({data:new Uint8Array(w*h*4).fill(130)})
     })})};
-    await prepareAggregate(marble,'daile-signature-white-marble.webp');
+    await prepareAggregate(marble,'signature-white-marble.webp');
     await prepareAggregate(pearl,'shared-signature-black-pearl.webp');
     await prepareAggregate(grey,'standard-dekor240-grey-abrasive.webp');
   } finally {

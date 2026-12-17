@@ -1,13 +1,10 @@
 import * as THREE from 'three';
-import {reliefPixels} from './aggregate-height.js?v=aggregate1';
+import {reliefPixels} from './aggregate-height.js?v=grain2';
 
 // Approximate visible grain widths in the source photos. The same millimetres
 // per *grain* need different metres per image. Keep the two physical scales
 // independent of the paver, laying pattern and kerb dimensions.
 const grainPixels = {
-  'daile-signature-white-marble.webp': 8.5,
-  'daile-signature-black-marble.webp': 9.0,
-  'daile-signature-white-pearl.webp': 4.9,
   'signature-white-marble.webp': 20.5,
   'signature-quartz.webp': 21,
   'ia-white-marble.webp': 17,
@@ -29,13 +26,13 @@ export function aggregateScale(file, width, height) {
   return {grain, width: width * grain / pixels, height: height * grain / pixels};
 }
 
-// The clean 490 x 210 interior in each Komo atlas is also the Daile
-// photograph. Reuse it to repeat within a stone without repeating grout.
+// Use the full photographs instead of small crops or Komo atlases with
+// photographed joints. Catalogue IDs and the original swatches stay intact.
 export function signatureSource(id) {
   if (id.endsWith('signature-black-pearl')) return 'signature-black-pearl';
-  if (id.startsWith('komo-signature-')) return id.replace('komo-', 'daile-');
-  if (id === 'signature-white-pearl' || id === 'signature-black-marble') return 'daile-' + id;
-  return id;
+  const finish = id.match(/^(?:daile-|komo-)?signature-(white-marble|black-marble|white-pearl)$/)?.[1];
+  if (!finish) return id;
+  return finish === 'white-marble' ? 'signature-white-marble' : 'ia-' + finish;
 }
 
 const reliefMaps = new WeakMap();
@@ -56,7 +53,7 @@ function stopWorker() {
 async function buildRelief(...args) {
   if (worker === undefined) {
     try {
-      worker = new Worker(new URL('./aggregate-height.js?v=aggregate1', import.meta.url), {type:'module'});
+      worker = new Worker(new URL('./aggregate-height.js?v=grain2', import.meta.url), {type:'module'});
       worker.onmessage = ({data}) => {
         pending.get(data.id)?.(data.pixels);
         pending.delete(data.id);
@@ -82,19 +79,20 @@ export async function prepareAggregate(map, file) {
   map.repeat.set(1/scale.width, 1/scale.height);
   // One lazy, bounded texture per source photograph. No per-stone geometry.
   const pitch = Math.max(scale.grain / 6, scale.width / 1024, scale.height / 1024);
-  const peak = scale.grain * (scale.abrasive ? .33 : .39);
+  const peak = scale.grain * (scale.abrasive ? .33 : .32);
   const canvas = document.createElement('canvas');
   const w = canvas.width = Math.round(scale.width / pitch);
   const h = canvas.height = Math.round(scale.height / pitch);
   const ctx = canvas.getContext('2d', {willReadFrequently:true});
   ctx.drawImage(map.image, 0, 0, w, h);
-  const data = await buildRelief(ctx.getImageData(0, 0, w, h).data, w, h, pitch, peak, scale.grain, scale.abrasive);
-  const detail = new THREE.DataTexture(data, w, h);
+  const data = await buildRelief(ctx.getImageData(0, 0, w, h).data, w, h, pitch, scale.grain, scale.abrasive);
+  const detail = new THREE.DataTexture(data, w, h, THREE.RGFormat);
+  detail.unpackAlignment = 1;
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
   detail.generateMipmaps = true;
+  // Filter scalar heights independently of the photo’s anisotropy.
   detail.minFilter = THREE.LinearMipmapLinearFilter;
   detail.magFilter = THREE.LinearFilter;
-  detail.anisotropy = Math.min(4, map.anisotropy);
   detail.needsUpdate = true;
   reliefMaps.set(map, {detail, metrics: new THREE.Vector3(peak/scale.width, peak/scale.height, scale.grain)});
 }
@@ -103,7 +101,7 @@ export async function prepareAggregate(map, file) {
 // tangent directions in view space, including rotated units and kerb sides.
 const sampleSurface = `
   // Break up repeated rows of chips with a shallow, continuous metric
-  // offset. Filter the height and colour with exactly the same footprint.
+  // offset. Use the same UVs for the photo and the relief.
   vec2 sigPhase = vMapUv.yx / aggregateMetrics.yx;
   vec2 sigUV = vMapUv + aggregateMetrics.xy *
     (1.45 * sin(sigPhase * vec2(.067, .079)) + .57 * sin(sigPhase * vec2(.115, .127)));
@@ -119,16 +117,16 @@ const sampleSurface = `
   // Its filtered normals still catch the light a little further out.
   float sigWeight = 1.0 - smoothstep(.76, 2.15, footprint);
   float reliefWeight = 1.0 - smoothstep(.55, 1.15, footprint);
-  vec4 sigStone = vec4(0.);
+  vec2 sigStone = vec2(0.);
   if (reliefWeight > 0.) {
     vec3 eye = normalize(vViewPosition);
     vec2 ray = vec2(dot(eye,sigU), dot(eye,sigV)) * aggregateMetrics.xy
       * reliefWeight / max(abs(dot(eye,normalize(vNormal))), .36);
     // March towards the binder, then refine the first hit.
-    float prev = 1.0 - textureGrad(aggregateDetail, sigUV + ray, sigDx, sigDy).b;
+    float prev = 1.0 - textureGrad(aggregateDetail, sigUV + ray, sigDx, sigDy).r;
     for (int i=1; i<=4; ++i) {
       float z = 1.0 - float(i)*.25;
-      float gap = z - textureGrad(aggregateDetail, sigUV + ray*z, sigDx, sigDy).b;
+      float gap = z - textureGrad(aggregateDetail, sigUV + ray*z, sigDx, sigDy).r;
       if (gap <= 0.) {
         sigUV += ray * (z + .25 * (-gap) / max(prev-gap, 1.e-5));
         break;
@@ -136,18 +134,28 @@ const sampleSurface = `
       prev = gap;
     }
   }
-  if (sigWeight > 0.) sigStone = textureGrad(aggregateDetail, sigUV, .78*sigDx, .78*sigDy);
+  vec2 grainDx = .78 * sigDx, grainDy = .78 * sigDy;
+  if (sigWeight > 0.) sigStone = textureGrad(aggregateDetail, sigUV, grainDx, grainDy).rg;
   vec4 sampledDiffuseColor = textureGrad(map, sigUV, sigDx, sigDy);
   diffuseColor *= sampledDiffuseColor;
-  diffuseColor.rgb *= 1.0 - .34 * sigWeight * sigStone.a;
+  diffuseColor.rgb *= 1.0 - .34 * sigWeight * sigStone.g;
 `;
 
 const shadeSurface = `
   #include <normal_fragment_maps>
-  if (sigWeight > 0.) {
-    vec2 slope = (255.0 * sigStone.rg - 128.0) / 127.0;
+  // Differentiate the same height used by parallax. Flat or missing data
+  // gives zero tilt for every UV rotation. Sample half a peak height to
+  // each side so the height difference is already a slope in metres/metre.
+  if (sigWeight > 0. && sigStone.r > 0.) {
+    vec2 u = vec2(.5*aggregateMetrics.x, 0.), v = vec2(0., .5*aggregateMetrics.y);
+    vec2 slope = vec2(
+      textureGrad(aggregateDetail, sigUV-u, grainDx, grainDy).r -
+      textureGrad(aggregateDetail, sigUV+u, grainDx, grainDy).r,
+      textureGrad(aggregateDetail, sigUV-v, grainDx, grainDy).r -
+      textureGrad(aggregateDetail, sigUV+v, grainDx, grainDy).r);
+    slope *= inversesqrt(1.0 + 1.8*dot(slope,slope));
     normal = normalize(normal + sigWeight * (sigU*slope.x + sigV*slope.y));
-    roughnessFactor = clamp(roughnessFactor - .43 * sigWeight * sigStone.b, .47, 1.);
+    roughnessFactor = clamp(roughnessFactor - .43 * sigWeight * sigStone.r, .47, 1.);
   }
 `;
 
@@ -156,13 +164,13 @@ const shadeSurface = `
 const chipShadows = `
   #include <lights_fragment_end>
   #if NUM_DIR_LIGHTS > 0
-    if (reliefWeight > 0.) {
+    if (reliefWeight > 0. && sigStone.r > 0.) {
       vec3 sun = directionalLights[0].direction;
       vec2 travel = vec2(dot(sun,sigU), dot(sun,sigV)) * aggregateMetrics.xy
         / max(dot(sun, normalize(vNormal)), .22);
-      float h1 = textureGrad(aggregateDetail, sigUV + .24*travel, sigDx, sigDy).b;
-      float h2 = textureGrad(aggregateDetail, sigUV + .51*travel, sigDx, sigDy).b;
-      float blocker = max(h1-.24,h2-.51) - sigStone.b;
+      float h1 = textureGrad(aggregateDetail, sigUV + .24*travel, sigDx, sigDy).r;
+      float h2 = textureGrad(aggregateDetail, sigUV + .51*travel, sigDx, sigDy).r;
+      float blocker = max(h1-.24,h2-.51) - sigStone.r;
       float visibility = 1.0 - .64 * reliefWeight * smoothstep(.015,.23,blocker);
       reflectedLight.directDiffuse *= visibility;
       reflectedLight.directSpecular *= visibility;
@@ -187,7 +195,7 @@ export function setAggregateRelief(material) {
       Object.assign(shader.uniforms, uniforms);
       shader.fragmentShader = shader.fragmentShader
         .replace('#include <common>', `#include <common>
-          uniform sampler2D aggregateDetail;
+          uniform highp sampler2D aggregateDetail;
           uniform vec3 aggregateMetrics;`)
         .replace('#include <map_fragment>', sampleSurface)
         .replace('#include <normal_fragment_maps>', shadeSurface)
