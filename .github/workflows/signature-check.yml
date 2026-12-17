@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -22,10 +22,12 @@ jobs:
       - name: Test studio and real photos
         run: node --test --test-concurrency=1 tests/*.cjs tests/*.mjs
       - name: Render large formats
+        if: ${{ !cancelled() }}
         run: |
           python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/kiemas-http.log 2>&1 &
           node check-large.cjs
-      - name: Retain the five test frames
+      - name: Retain the test frames
+        if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
           name: Signature

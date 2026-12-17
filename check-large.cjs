@@ -7,6 +7,7 @@ const fs=require('node:fs');
   try {
     for(const [product,main,pattern] of [
       ['dekorBrikersModern','daile-signature-white-pearl','diagonal-bone'],
+      ['dekorBrikersModern','signature-quartz','diagonal-bone'],
       ['osaka600Modern','signature-quartz','half'],
       ['soho600Modern','daile-signature-white-marble','diagonal-bone'],
       ['tile7PlusClassic','signature-white-pearl','quarter'],
@@ -33,13 +34,18 @@ const fs=require('node:fs');
       assert.equal(selection.product.id,product);
       assert.deepEqual(selection.colours.map(c=>c.id),[main]);
       await page.waitForTimeout(500);
-      const {frame,error}=await page.evaluate(()=>{
+      const {frame,preview,error}=await page.evaluate(()=>{
         const c=document.querySelector('#scene'),gl=c.getContext('webgl2');
         stepRender();stepRender();
-        return {frame:c.toDataURL('image/png').split(',')[1],error:gl.getError()};
+        const crop=document.createElement('canvas');
+        crop.width=c.width;
+        crop.height=Math.round(.36*c.height);
+        crop.getContext('2d').drawImage(c,0,crop.height-c.height);
+        return {frame:c.toDataURL('image/png').split(',')[1],preview:crop.toDataURL('image/jpeg',.95).split(',')[1],error:gl.getError()};
       });
       assert.equal(error,0);assert.ok(frame.length>50000);assert.deepEqual(errors,[]);
-      fs.writeFileSync('frames/'+product+'.png',Buffer.from(frame,'base64'));
+      for(const part of preview.match(/.{1,3500}/g)) console.log('paving-preview '+product+'-'+main+' '+part);
+      fs.writeFileSync('frames/'+product+'-'+main+'.png',Buffer.from(frame,'base64'));
       console.log(product,main,'rendered');
       await page.close();
     }
