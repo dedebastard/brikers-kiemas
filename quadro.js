@@ -2,7 +2,7 @@ import { QUADRO } from './quadro-profile.js';
 import { photoAtlasUV } from './colourmix.js';
 // A 2 mm joint between 998 mm bodies. The last body in each run is cut to length.
 // Both heights share 140 mm embedment: exposed tops are 80 / 160 mm above datum.
-export function makeQuadroData(rect,key,runs=null,{colourmix=false}={}){
+export function makeQuadroData(rect,key,runs=null,{colourmix=false,signature=false}={}){
  const p=QUADRO[key];if(!p)throw new Error('Unknown QUADRO model');
  const positions=[],normals=[],uvs=[],colors=[];let count=0;
  const w=p.depth,joint=.002;
@@ -21,6 +21,10 @@ export function makeQuadroData(rect,key,runs=null,{colourmix=false}={}){
       const u=Math.abs(n[0])>.65?v[2]:v[0]*Math.min(1,.78/p.width);
       const t=n[1]>.5?v[2]:v[1]-p.height/2;
       uvs.push(...photoAtlasUV(u,t,count*.61803398875));
+     }else if(signature){
+      // A new crop per length. Cut ends need the depth axis, as X is constant.
+      const u=Math.abs(n[0])>.65?v[2]:v[0];
+      uvs.push(u+count*.137,(n[1]>.5?v[2]:v[1])+count*.071);
      }else uvs.push(v[0]+p.width/2,n[1]>.5?v[2]+w/2:v[1]);
      const shade=(n[1]<.1?.94:1)*( .98+(count%5)*.006);colors.push(shade,shade,shade);
     }

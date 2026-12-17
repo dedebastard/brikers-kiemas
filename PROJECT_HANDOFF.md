@@ -1,8 +1,18 @@
 # BRIKERS 3D paving configurator
 
-## Resume here · 2026-12-16
+## Resume here · 2026-12-17
 
-### Mitava Mosaic 6 Comfort · Venera
+### Signature aggregate on paving and kerbs
+
+[codex/signature-relief](https://github.com/dedebastard/brikers-kiemas/tree/codex/signature-relief) starts from [1ff92b3](https://github.com/dedebastard/brikers-kiemas/commit/1ff92b3f8fb50486cc10603f404e5f7ccbac3686), the verified Pages deployment of [PR #30](https://github.com/dedebastard/brikers-kiemas/pull/30). When resuming in Claude Code or Codex, check the latest main commit, open PRs and Pages deployment before branching. Open [Soho 600 White Marble](https://dedebastard.github.io/brikers-kiemas/?product=soho600Modern&main=daile-signature-white-marble&kerb=quadro8&border=quadro-signature-black-marble&pattern=diagonal-bone&v=signature1), select “Bortai iš arti” and compare with [Black Pearl](https://dedebastard.github.io/brikers-kiemas/?product=soho600Modern&main=daile-signature-black-pearl&kerb=quadro8&border=quadro-signature-black-pearl&pattern=diagonal-bone&v=signature1).
+
+- The owner supplied a 600 × 200 mm White Marble photo as a scale reference only. White Marble, Black Marble, White Pearl and Quartz share an approximate 2.1 mm visual target. Black Pearl alone uses 0.8 mm. These are rendering estimates. Use measured samples for any future specification change. The original catalogue, swatches, colours and source files remain intact.
+- [signature-surface.js](signature-surface.js) converts source grain widths to metric texture repeats. For a replacement photo, adjust its grainPixels entry and compare equal-width rendered patches. The Komo atlas includes the same clean stone interiors as Daile. Reusing the clean crops in metre UVs avoids duplicating photographed joints. Black Pearl shares one texture across models.
+- Local contrast produces a lazy filtered texture with slopes, height and cavity shading for light and dark chips. Close views use four parallax steps with interpolated intersection, small highlights and declining relief as the projected grain shrinks. Physical edges and geometry stay fixed. The surface map and relief share UVs on cut and instanced faces. [quadro.js](quadro.js) uses depth on Signature cut ends. [realistic-app.js](realistic-app.js) switches projections and shader variants, including for mixed layouts. The entry and both changed modules are pinned to `?v=signature1` in [index.html](index.html). No worker changes.
+- All 25 Node 24 tests passed, including [four new checks](tests/signature.test.mjs). Run `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs` with Playwright available and set CHROMIUM_PATH when using a custom browser. WebGL 2 checks in Chromium with SwiftShader covered 1280 × 800 and 390 × 844 selections, all five Soho and four QUADRO 8 swatches, switches through Silver and grey, a three-colour mix, the cart and a 16-frame still PNG export. Also inspected a four-colour Komo mix and Urban 6 White Marble.
+- Next QA should compare the kerb close-up on a physical phone and iPad, especially during camera motion. The mobile checks used a simulated viewport. Keep the two grain scales separate and check both the close and overall views when adjusting the shader.
+
+### Previous release · Mitava Mosaic 6 Comfort · Venera
 
 [codex/mitava-venera](https://github.com/dedebastard/brikers-kiemas/tree/codex/mitava-venera) starts from [2e1e513](https://github.com/dedebastard/brikers-kiemas/commit/2e1e5131b7e7db051fbbd37b88ebff0d0eceaf68), the verified [PR #29](https://github.com/dedebastard/brikers-kiemas/pull/29) Pages release. Check the branch and deployment status when resuming. After deployment open [Mitava Mosaic in Venera](https://dedebastard.github.io/brikers-kiemas/?product=mitavaMosaic6Comfort&main=venera&v=mitava1).
 
