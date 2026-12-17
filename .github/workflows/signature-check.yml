@@ -1,0 +1,33 @@
+name: Check Signature textures
+on:
+  push:
+    branches: [codex/signature-uniformity-check]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install test browser
+        run: |
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          ./node_modules/.bin/playwright install chromium
+      - name: Test studio and real photos
+        run: node --test --test-concurrency=1 tests/*.cjs tests/*.mjs
+      - name: Render large formats
+        run: |
+          python3 -m http.server 8000 --bind 127.0.0.1 > /tmp/kiemas-http.log 2>&1 &
+          node check-large.cjs
+      - name: Retain the five test frames
+        uses: actions/upload-artifact@v4
+        with:
+          name: Signature
+          path: frames/*.png
+          retention-days: 7

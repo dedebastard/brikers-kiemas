@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {reliefPixels} from './aggregate-height.js?v=grain2';
+import {aggregatePixels} from './aggregate-height.js?v=seamless1';
 
 // Approximate visible grain widths in the source photos. The same millimetres
 // per *grain* need different metres per image. Keep the two physical scales
@@ -50,10 +50,10 @@ function stopWorker() {
   pending.clear();
 }
 
-async function buildRelief(...args) {
+async function buildPixels(kind, ...args) {
   if (worker === undefined) {
     try {
-      worker = new Worker(new URL('./aggregate-height.js?v=grain2', import.meta.url), {type:'module'});
+      worker = new Worker(new URL('./aggregate-height.js?v=seamless1', import.meta.url), {type:'module'});
       worker.onmessage = ({data}) => {
         pending.get(data.id)?.(data.pixels);
         pending.delete(data.id);
@@ -65,11 +65,11 @@ async function buildRelief(...args) {
     const pixels = await new Promise(resolve => {
       const id = ++sequence;
       pending.set(id, resolve);
-      try { worker.postMessage({id, args}); } catch { stopWorker(); }
+      try { worker.postMessage({id, kind, args}); } catch { stopWorker(); }
     });
     if (pixels) return pixels;
   }
-  return reliefPixels(...args);
+  return aggregatePixels(kind, args);
 }
 
 export async function prepareAggregate(map, file) {
@@ -77,6 +77,20 @@ export async function prepareAggregate(map, file) {
   if (!scale) return;
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.repeat.set(1/scale.width, 1/scale.height);
+  if (!scale.abrasive) {
+    // Keep the full resolution and original catalogue assets. Reuse this
+    // balanced photo for the colour, the relief and the yard bounce light.
+    const photo = document.createElement('canvas');
+    const width = photo.width = map.image.width, height = photo.height = map.image.height;
+    const context = photo.getContext('2d', {willReadFrequently:true});
+    context.drawImage(map.image, 0, 0);
+    const image = context.getImageData(0, 0, width, height);
+    const pixels = await buildPixels('photo', image.data, width, height, grainPixels[file]);
+    if (pixels !== image.data) image.data.set(pixels);
+    context.putImageData(image, 0, 0);
+    map.image = photo;
+    map.needsUpdate = true;
+  }
   // One lazy, bounded texture per source photograph. No per-stone geometry.
   const pitch = Math.max(scale.grain / 6, scale.width / 1024, scale.height / 1024);
   const peak = scale.grain * (scale.abrasive ? .33 : .32);
@@ -85,7 +99,7 @@ export async function prepareAggregate(map, file) {
   const h = canvas.height = Math.round(scale.height / pitch);
   const ctx = canvas.getContext('2d', {willReadFrequently:true});
   ctx.drawImage(map.image, 0, 0, w, h);
-  const data = await buildRelief(ctx.getImageData(0, 0, w, h).data, w, h, pitch, scale.grain, scale.abrasive);
+  const data = await buildPixels('height', ctx.getImageData(0, 0, w, h).data, w, h, pitch, scale.grain, scale.abrasive);
   const detail = new THREE.DataTexture(data, w, h, THREE.RGFormat);
   detail.unpackAlignment = 1;
   detail.wrapS = detail.wrapT = THREE.RepeatWrapping;
