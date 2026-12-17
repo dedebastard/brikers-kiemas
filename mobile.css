@@ -30,9 +30,11 @@
   .paving-busy{top:12px;left:var(--mobile-inline);transform:none}
   .viewer-controls{position:static;grid-row:2;display:block;pointer-events:auto}
   .camera-views{
-    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:6px var(--mobile-inline);
+    display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;padding:6px var(--mobile-inline);
     border-radius:0;background:var(--surface);box-shadow:none;border-top:1px solid var(--line);backdrop-filter:none;-webkit-backdrop-filter:none
   }
+  .camera-views button[hidden]{display:none}
+  .camera-views:has([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
   .camera-views button{height:36px;padding:0 4px;font-size:clamp(11px,3.1vw,13px);white-space:normal;line-height:1.15}
   .viewer-wrap:fullscreen .camera-views{padding-bottom:calc(6px + env(safe-area-inset-bottom,0px))}
   .loading,.viewer-error{bottom:49px;padding:12px 24px}

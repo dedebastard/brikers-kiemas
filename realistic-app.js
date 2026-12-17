@@ -1,3 +1,4 @@
+import {loadGardenView,includeInDrive,GARDEN_EYE} from './garden-view.js';
 import {upgradeArchitecture} from './architecture.js';
 import {createMeadow,createGarden,createLawn,enableLawnGround} from './planting.js';
 import {createGardenBeds} from './garden-beds.js';
@@ -48,7 +49,7 @@ const $$ = (selector) => [...document.querySelectorAll(selector)];
 const COLOUR_LAYOUT_NAMES={single:'Viena spalva',regular:'Tvarkingas raštas',mixed:'Laisvas mišinys'};
 const MAX_PAVING_COLOURS=4;
 const validColourLayout=value=>Object.hasOwn(COLOUR_LAYOUT_NAMES,value)?value:'single';
-const state = { house:'test', product:'victorian', zone: 'main', main: 'grey', colourLayout:'single', extraColours:[], border: 'quadro-grey', kerb:'quadroLow', mode: 'yard', camera: 'perspective' };
+const state = { house:'test', product:'victorian', zone: 'main', main: 'grey', colourLayout:'single', extraColours:[], border: 'quadro-grey', kerb:'quadroLow', mode: 'yard', camera: 'garden' };
 const STORAGE_KEY = 'brikers-victorian-studio-realistic-v1';
 const SUN_ANGULAR_RADIUS=.01; // radians, about twice the real sun: shadow edges soften with distance from what casts them
 const rememberedPatterns=Object.create(null);
@@ -194,9 +195,11 @@ function availableProduct(id){
   if(Object.hasOwn(productRedirects,id))return productRedirects[id];
   return Object.hasOwn(PRODUCTS,id)?id:null;
 }
+let restored=false;
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || localStorage.getItem('brikers-victorian-studio-v1') || 'null');
   if (saved) {
+    restored=true;
     for(const [product,pattern] of Object.entries(saved.patterns||{})){
       const id=availableProduct(product);
       if(id&&typeof pattern==='string'&&(id===product||rememberedPatterns[id]===undefined))rememberedPatterns[id]=pattern;
@@ -209,6 +212,13 @@ try {
   }
 } catch { /* Storage is optional. */ }
 const query = new URLSearchParams(location.search);
+// Match the reference on a clean first visit. Saved selections and links
+// (including legacy links with only a colour) retain their original defaults.
+if(!restored&&!['product','main','border','kerb','pattern','colourLayout','extraColours'].some(key=>query.has(key))){
+  state.product='prizma6Classic';state.kerb='quadro6';
+  rememberedPatterns.prizma6Classic='vertical-grid';
+}
+if(['perspective','overhead','kerb'].includes(query.get('camera')))state.camera=query.get('camera');
 for (const key of ['main','border']) if (colorIds.includes(query.get(key))) state[key] = query.get(key);
 state.product=availableProduct(query.get('product'))??state.product;
 // Legacy house parameters are ignored: every link opens the current house.
@@ -305,7 +315,7 @@ function isColorAllowed(id,zone=state.zone){return zone==='border'?kerbColors().
 function usesAtlas(id,productId=state.product){return usesPhotoAtlas(id)||(productId==='barons240Comfort'&&id==='barons-white-mix');}
 
 
-let testHouse,realismNormal,meadow,contactMap,jointSand;
+let gardenView,testHouse,realismNormal,meadow,contactMap,jointSand;
 let renderer, controls, camera, yardScene, catalogue, colorRecords;
 let paving, border, productMaterial, mainMaterial, borderMaterial, toastTimer;
 let animation, pointerStart, hovered = false, frameRequested = false;
@@ -624,7 +634,7 @@ function updateYardLight(){
   if(yardLight.albedo&&Math.abs(albedo.r-yardLight.albedo.r)+Math.abs(albedo.g-yardLight.albedo.g)+Math.abs(albedo.b-yardLight.albedo.b)<.006)return;
   const previous=yardLight.texture;
   yardLight.albedo=albedo;
-  yardLight.texture=createYardEnvironment(yardLight.source,{sun:yardLight.sun,sunElevation:yardLight.sunElevation,skyScale:yardScene.environmentIntensity,albedo});
+  yardLight.texture=createYardEnvironment(yardLight.source,{sun:yardLight.sun,sunElevation:yardLight.sunElevation,skyScale:.73,albedo});
   lightHouseFromYard(testHouse.root,yardScene,yardLight.texture);
   previous?.dispose();
   requestRender();
@@ -885,6 +895,8 @@ function createBorder(){
   const data=makeQuadroData(null,state.kerb,testHouse.info.kerbRuns,{colourmix:mode==='colourmix',signature:mode==='signature'});
   border=new THREE.Mesh(geometryFromPaving(data),borderMaterial);
   border.geometry.computeBoundingBox();
+  includeInDrive(border);
+  gardenView?.setKerb(testHouse.info.kerbRuns,QUADRO[state.kerb]);
   if(meadow){meadow.group.position.y=border.geometry.boundingBox.max.y-.015;meadow.fitKerb(QUADRO[state.kerb].depth);}
   border.castShadow=border.receiveShadow=true;border.userData.zone='border';yardScene.add(border);
   shadowLight.shadow.needsUpdate=true;if(ssaoPass)ssaoPass.invalid=true;
@@ -917,7 +929,7 @@ function stoneLodViews(presets){
     const target=new THREE.Vector3(...view.target),offset=new THREE.Vector3(...view.position).sub(target);
     return [...target.addScaledVector(offset,nearest).toArray(),...view.position];
   };
-  return [[...TALL_VIEW.position,...WIDE_VIEW.position],closer('kerb',.5),closer('overhead',.3)].filter(Boolean).map(s=>s.map(v=>+v.toFixed(3)));
+  return [[...GARDEN_EYE,...GARDEN_EYE],[...TALL_VIEW.position,...WIDE_VIEW.position],closer('kerb',.5),closer('overhead',.3)].filter(Boolean).map(s=>s.map(v=>+v.toFixed(3)));
 }
 
 // Camera positions that look at the lawn: the general view from tall to wide screens
@@ -996,6 +1008,7 @@ async function createPaving(rebuildBorder=true,prepared=null){
     }));
   });
   if(rebuildBorder)createBorder();
+  includeInDrive(paving);
   yardScene.add(paving);
   if(rebuildLandscape){
     landscapeModel=groundModel;
@@ -1010,6 +1023,7 @@ async function createPaving(rebuildBorder=true,prepared=null){
       enableGarageDaylight(grass.material,garageLight,'blade');
       landscape.add(gravel,grass);
     }
+    includeInDrive(landscape);
   }
   if(ssaoPass)ssaoPass.invalid=true;
   updatePavingShadows();
@@ -1027,11 +1041,17 @@ function updatePavingShadows(){
 }
 
 function setCamera(presetName,force=false) {
-  const preset=testHouse?.info.presets[presetName];if(!preset)return;
+  const garden=presetName==='garden'&&gardenView;
+  const preset=testHouse?.info.presets[presetName];if(!garden&&!preset)return;
   if(!force&&presetName===state.camera)return;
   state.mode='yard';state.camera=presetName;animation=null;
   const aspect=view.clientWidth/Math.max(1,view.clientHeight);
   camera.clearViewOffset();camera.aspect=aspect;camera.near=.025;camera.far=250;camera.fov=42;
+  if(garden){
+    gardenView.frame(camera,controls.target,aspect);
+    applySceneQuality();updateUI();requestRender();return;
+  }
+  camera.layers.set(0);
   let target,position;
   if(presetName==='perspective'){let fov;({target,offset:position,fov}=perspectiveView(aspect));camera.fov=fov;}
   else{
@@ -1064,19 +1084,27 @@ function setupDetailedRendering(){
 // After a change the usual frame is shown at once. While the view then stands still,
 // a few more frames with sub-pixel camera shifts are averaged into it (still-frame.js).
 function stillFrameCount(){return composer?16:1;}
+function showGarden(){
+  if(sceneReady&&state.camera==='garden')gardenView.show(renderer);
+}
+function offsetCamera(x=0,y=0){
+  const size=renderer.getDrawingBufferSize(stillSize);
+  if(state.camera==='garden')gardenView.offset(camera,x/size.x,y/size.y);
+  else if(x||y)camera.setViewOffset(size.x,size.y,x,y,size.x,size.y);
+  else camera.clearViewOffset();
+}
 function renderPreview(sample=0){
-  if(!composer){renderer.render(yardScene,camera);return;}
+  if(!composer){renderer.render(yardScene,camera);showGarden();return;}
   ssaoPass.detail=isCloseView();ssaoPass.overhead=state.camera==='overhead';
   // Looking straight down at the paving, the lens effects stay faint so its colour reads evenly.
   lensPass.uniforms.glow.value=state.camera==='overhead'?LENS.glow/2:LENS.glow;
   lensPass.uniforms.vignette.value=state.camera==='overhead'?LENS.vignette*.4:LENS.vignette;
   if(sample){
-    const [x,y]=STILL_OFFSETS[sample],size=renderer.getDrawingBufferSize(stillSize);
-    camera.setViewOffset(size.x,size.y,x,y,size.x,size.y);ssaoPass.hold=lensPass.hold=true;
+    offsetCamera(...STILL_OFFSETS[sample]);ssaoPass.hold=lensPass.hold=true;
   }else{skyOcclusion.cover(yardScene,testHouse.root);beautySky.cover(yardScene);}
   composer.render();
-  if(sample){camera.clearViewOffset();ssaoPass.hold=lensPass.hold=false;}
-  stillFrame.add(composer.readBuffer,sample);stillFrame.show();
+  if(sample){offsetCamera();ssaoPass.hold=lensPass.hold=false;}
+  stillFrame.add(composer.readBuffer,sample);stillFrame.show();showGarden();
 }
 function updateGarageView(){
   garageLight.blend.value=0;garageLight.detail.value=0;
@@ -1097,7 +1125,10 @@ function applySceneQuality(){
   }
   setupDetailedRendering();
   for(const material of [mainMaterial,...extraPavingMaterials.values()])material.userData.standardToneFloor.value=state.camera==='overhead'?.78:0;
-  const framing=detail?'detail':'yard';
+  // The garden plate has stronger sky fill and a brighter daylight exposure.
+  renderer.toneMappingExposure=state.camera==='garden'?1.26:1.05;
+  yardScene.environmentIntensity=state.camera==='garden'?1.03:.73;
+  const framing=state.camera==='garden'?'garden':detail?'detail':'yard';
   if(shadowFraming!==framing||!shadowLight.shadow.map){
     shadowFraming=framing;
     updatePavingShadows();
@@ -1110,7 +1141,7 @@ function applySceneQuality(){
 function renderScene(){
   if(!composer){renderPreview();return;}
   while(nextStillFrame<stillFrameCount())renderPreview(nextStillFrame++);
-  stillFrame.show();
+  stillFrame.show();showGarden();
 }
 
 // "Gražus vaizdas" (beauty-render.js): the view as it stands, averaged over many frames,
@@ -1140,8 +1171,8 @@ function startBeauty(){
   beauty.frame=requestAnimationFrame(beautyFrame);
 }
 function beautySample(index){
-  const size=renderer.getDrawingBufferSize(stillSize),{dir,distance,side,up}=beauty.sun;
-  camera.setViewOffset(size.x,size.y,halton(index+1,2)-.5,halton(index+1,3)-.5,size.x,size.y);
+  const {dir,distance,side,up}=beauty.sun;
+  offsetCamera(halton(index+1,2)-.5,halton(index+1,3)-.5);
   // A point of the sun's disc, spread evenly over the frames.
   const radius=SUN_ANGULAR_RADIUS*Math.sqrt(halton(index+1,5)),angle=2*Math.PI*halton(index+1,7);
   beautySun.copy(dir).addScaledVector(side,radius*Math.cos(angle)).addScaledVector(up,radius*Math.sin(angle)).normalize();
@@ -1157,7 +1188,7 @@ function beautySample(index){
 function showBeauty(){
   lensPass.renderToScreen=true;lensPass.hold=false;
   lensPass.render(renderer,null,beautyAccum.target);
-  lensPass.renderToScreen=false;
+  lensPass.renderToScreen=false;showGarden();
 }
 function beautyFrame(){
   if(!beauty||beauty.done)return;
@@ -1181,7 +1212,7 @@ function beautyFrame(){
 }
 function restoreAfterBeauty(){
   cancelAnimationFrame(beauty.frame);
-  camera.clearViewOffset();
+  offsetCamera();
   shadowLight.position.copy(beauty.saved.sun);
   fitSunPenumbra(shadowLight,SUN_ANGULAR_RADIUS);
   skyOcclusion.uniforms.skyStrength.value=beauty.saved.sky;houseLight.uniforms.houseSkyStrength.value=beauty.saved.house;
@@ -1242,6 +1273,7 @@ function resize() {
 function pointerHit(event) {
   if(state.mode!=='yard')return null;
   const rect=canvas.getBoundingClientRect();pointer.set(((event.clientX-rect.left)/rect.width)*2-1,-((event.clientY-rect.top)/rect.height)*2+1);
+  if(state.camera==='garden'&&!gardenView.contains((pointer.x+1)/2,(1-pointer.y)/2))return null;
   raycaster.setFromCamera(pointer,camera);
   const kerbHit=raycaster.intersectObject(border,false)[0];
   if(kerbHit)return kerbHit;
@@ -1261,7 +1293,7 @@ function installInteraction() {
     }
     setCamera(preset);
   }));
-  $('#reset-view').addEventListener('click',()=>setCamera(state.mode==='product'?'product':'perspective'));
+  $('#reset-view').addEventListener('click',()=>setCamera(state.mode==='product'?'product':gardenView?'garden':'perspective'));
   $('#paving-hotspot').addEventListener('click',()=>{
     chooseZone('main',true);
     $$('#color-grid .color-button').find(button=>button.getAttribute('aria-pressed')==='true')?.focus({preventScroll:true});
@@ -1351,7 +1383,12 @@ async function init() {
     new HDRLoader().loadAsync('./assets/meadow-2-1k.hdr'),
     loadSkyBackdrop(mobileControls.compact?'./assets/meadow-2-backdrop-2k.webp':'./assets/meadow-2-backdrop-4k.webp'),
     readJSON('./assets/outdoor-lighting.json'),
-    buildHouse(),paletteReady
+    buildHouse(),paletteReady,
+    loadGardenView().then(view=>{gardenView=view;}).catch(error=>{
+      console.warn('Kiemo panorama nepasiekiama.',error);
+      $('[data-camera="garden"]').hidden=true;
+      if(state.camera==='garden')state.camera='perspective';
+    })
   ]);
   outdoorHDR.mapping=THREE.EquirectangularReflectionMapping;
 
@@ -1374,7 +1411,7 @@ async function init() {
   const sun=new THREE.DirectionalLight('#ffe5bf',2.55);sun.radius=.075;
   const horizontal=Math.cos(sunElevation);
   sun.position.set(horizontal*Math.cos(desiredAzimuth),Math.sin(sunElevation),horizontal*Math.sin(desiredAzimuth)).multiplyScalar(36).add(new THREE.Vector3(6,0,0));
-  sun.castShadow=true;sun.shadow.autoUpdate=false;
+  includeInDrive(sun);sun.castShadow=true;sun.shadow.autoUpdate=false;
   sun.shadow.mapSize.setScalar(Math.min(SCENE_QUALITY.shadow,renderer.capabilities.maxTextureSize));sun.shadow.camera.left=-17;sun.shadow.camera.right=17;sun.shadow.camera.top=17;sun.shadow.camera.bottom=-17;
   sun.shadow.camera.near=.5;sun.shadow.camera.far=85;sun.shadow.bias=-.000025;sun.shadow.normalBias=.002;sun.shadow.radius=3;
   sun.target.position.set(6,0,0);yardScene.add(sun,sun.target);shadowLight=sun;
