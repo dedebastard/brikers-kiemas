@@ -1,9 +1,13 @@
 import * as THREE from 'three';
-import {COLOURMIX_DENSITY, COLOURMIX_ATLAS_SIZE} from './colourmix.js';
+import {COLOURMIX_DENSITY, COLOURMIX_ATLAS_SIZE, COLOURMIX_GRID} from './colourmix.js';
 
-const DETAIL_SIZE = 512;
-const DETAIL_DENSITY = 3875;
-const DETAIL_UV_SCALE = COLOURMIX_ATLAS_SIZE / COLOURMIX_DENSITY * DETAIL_DENSITY / DETAIL_SIZE;
+// The four fields across the atlas cover the same distance at both resolutions.
+// Preserve the photographed pigment swirls, replacing the magnified grit in
+// individual source fields with the same physical concrete scales on every stone.
+const METRES_PER_ATLAS = COLOURMIX_ATLAS_SIZE / COLOURMIX_DENSITY;
+const GRAIN_SIZE = 512;
+const SAND_DENSITY = 1660, PORE_DENSITY = 3875;
+const PIGMENT_FILTER_M = .014;
 
 export async function loadColourmixGrain(maxAnisotropy,filename='colourmix-concrete-grain.webp') {
   const texture = await new THREE.TextureLoader().loadAsync('./assets/'+filename);
@@ -40,7 +44,11 @@ export function enableColourmixGrain(material) {
             return normalize(abs(det) * normal - sign(det) * (slope.x * r1 + slope.y * r2));
           }
         #endif`)
-      .replace('#include <map_fragment>', `#include <map_fragment>
+      .replace('#include <map_fragment>', `
+        #if defined(USE_MAP) && defined(USE_NORMALMAP_TANGENTSPACE)
+          vec3 cmBase = diffuseColor.rgb;
+        #endif
+        #include <map_fragment>
         #ifdef USE_MAP
           // Photo relief: the light grains in a paver photo are the exposed aggregate.
           // Its brightness, already read for the colour, is the height; the slope comes
@@ -51,15 +59,57 @@ export function enableColourmixGrain(material) {
           #define PHOTO_SLOPE photoSlope
         #endif
         #if defined(USE_MAP) && defined(USE_NORMALMAP_TANGENTSPACE)
-          vec3 concreteGrain = vec3(0.0);
-          float grainWeight = colourmixGrainEnabled * (1.0 - smoothstep(1.1, 3.6, length(vViewPosition)));
-          // The photo atlas is already metric. Reuse its per-stone orientation
-          // at the finer scale, and keep the derivatives for oblique views.
-          vec2 grainUV = vMapUv * ${DETAIL_UV_SCALE.toFixed(8)};
-          vec2 grainDx = dFdx(grainUV), grainDy = dFdy(grainUV);
-          if (grainWeight > 0.0) {
-            concreteGrain = (textureGrad(colourmixGrainMap, grainUV, grainDx, grainDy).rgb * 255.0 - 128.0) / 127.0;
-            diffuseColor.rgb *= 1.0 + concreteGrain.b * (0.14 * grainWeight);
+          const float cmSpan = ${METRES_PER_ATLAS.toFixed(8)};
+          vec2 cmMetres = vMapUv * cmSpan;
+          vec2 photoDx = dFdx(vMapUv), photoDy = dFdy(vMapUv);
+          vec2 cmDx = photoDx * cmSpan, cmDy = photoDy * cmSpan;
+          float cmPixel = sqrt(abs(determinant(mat2(cmDx, cmDy))));
+          float cmWeight = colourmixGrainEnabled * (1.0 - smoothstep(.003, .010, cmPixel));
+          vec3 cmGrain = vec3(0.);
+          if (colourmixGrainEnabled > 0.) {
+            // Keep the pigment pattern at its original scale. Suppress isolated
+            // large chips in the photo relative to the surrounding colour.
+            const float fieldSize = ${(1/COLOURMIX_GRID).toFixed(5)};
+            vec2 cell = (floor(vMapUv / fieldSize) + .5) * fieldSize;
+            float atlasWidth = float(textureSize(map, 0).x);
+            float cmLevel = log2(atlasWidth * ${PIGMENT_FILTER_M} / cmSpan);
+            float broadLevel = cmLevel + 2.8;
+            // Keep the entire footprint of the coarser mip inside the field.
+            float safeRadius = .5 * (fieldSize - exp2(ceil(broadLevel)) / atlasWidth);
+            vec2 centre = cell + clamp(vMapUv-cell, -safeRadius, safeRadius);
+            vec3 broad = textureLod(map, centre, broadLevel).rgb;
+            vec3 tint = textureLod(map, vMapUv, cmLevel).rgb;
+            const vec3 lum = vec3(.2126, .7152, .0722);
+            float highlight = smoothstep(1.35, 2.3, dot(tint,lum)/max(.01,dot(broad,lum)));
+            tint = mix(clamp(tint, .45*broad, 1.36*broad), broad, highlight);
+            vec3 fleck = clamp(sampledDiffuseColor.rgb - tint, -.8 * tint, 1.15 * tint);
+            vec3 colour = tint + .21 * (1.-highlight) * fleck;
+            // Distant foreshortened surfaces already have a coarser native mip.
+            diffuseColor.rgb = cmBase * mix(colour, sampledDiffuseColor.rgb, smoothstep(.019,.046,cmPixel));
+
+            if (cmWeight > 0.) {
+              // Extract only fine pigment variations from a smaller copy of the
+              // same field. Fold UVs inside its padded border, even on large slabs.
+              const float density = 2.55;
+              const float radius = .43 * fieldSize;
+              vec2 delta = mod((vMapUv-cell)*density + radius, 4.*radius) - 2.*radius;
+              vec2 fineUV = cell + radius - abs(delta);
+              vec2 scale = mix(vec2(density), vec2(-density), step(vec2(0.),delta));
+              vec3 pigment = textureGrad(map, fineUV, photoDx*scale, photoDy*scale).rgb;
+              vec3 local = textureLod(map, fineUV, cmLevel).rgb;
+              vec3 detail = clamp((pigment-local)/max(local,vec3(.024)),vec3(-.72),vec3(1.25));
+              diffuseColor.rgb *= 1. + .52 * cmWeight * detail;
+
+              // The concrete map stores slopes in RG and zero-centred tone in B.
+              // Rotate the fine pass and transform its slopes to the same basis.
+              const mat2 turn = mat2(.8, .6, -.6, .8);
+              const float sand = ${(SAND_DENSITY / GRAIN_SIZE).toFixed(8)};
+              const float pore = ${(PORE_DENSITY / GRAIN_SIZE).toFixed(8)};
+              vec3 grit = (textureGrad(colourmixGrainMap, cmMetres*sand, cmDx*sand, cmDy*sand).rgb*255. - 128.) / 127.;
+              vec3 pores = (textureGrad(colourmixGrainMap, turn*cmMetres*pore, turn*cmDx*pore, turn*cmDy*pore).rgb*255. - 128.) / 127.;
+              cmGrain = vec3(.53*grit.rg + .46*(pores.rg*turn), .25*grit.b + .21*pores.b) * cmWeight;
+              diffuseColor.rgb *= 1. + cmGrain.b;
+            }
           }
         #endif`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
@@ -67,9 +117,10 @@ export function enableColourmixGrain(material) {
           if (photoReliefStrength > 0.0) normal = photoReliefNormal(-vViewPosition, normal, photoSlope, faceDirection);
         #endif
         #if defined(USE_MAP) && defined(USE_NORMALMAP_TANGENTSPACE)
-          if (grainWeight > 0.0) {
-            vec3 microRelief = tbn[0] * concreteGrain.r + tbn[1] * concreteGrain.g;
-            normal = normalize(mix(normal, nonPerturbedNormal, 0.22 * grainWeight) + grainWeight * microRelief);
+          if (colourmixGrainEnabled > 0.) {
+            vec3 microRelief = tbn[0] * cmGrain.r + tbn[1] * cmGrain.g;
+            normal = normalize(mix(normal, nonPerturbedNormal, .72) + microRelief);
+            roughnessFactor = clamp(roughnessFactor - .26 * cmGrain.b, .78, 1.);
           }
         #endif`);
   };

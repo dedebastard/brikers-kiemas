@@ -596,14 +596,16 @@ function chooseZone(zone, announce=false) {
 
 function applyColourmixGrain(material,id) {
   const key=colourmixKey(id),personalGrain=surfaceGrains.get(key);
-  grainControls.get(material)?.(key?(personalGrain||colourmixGrainTexture||null):null,personalGrain?.72:1);
+  // Venera is a standalone atlas, outside the product alias table.
+  const grain=usesPhotoAtlas(id)?personalGrain||colourmixGrainTexture:null;
+  grainControls.get(material)?.(grain,personalGrain?1.12:1);
 }
 
 function setSurface(material, id) {
   const shaderInputs=[!!material.map,!!material.normalMap,!!material.bumpMap];
   const key=colourmixKey(id),standard=standardFinishKey(id);
   applyColourmixGrain(material,id);
-  if(key&&!surfaceGrains.has(key)&&grainControls.has(material))prepareConcreteDetail();
+  if(usesPhotoAtlas(id)&&!surfaceGrains.has(key)&&grainControls.has(material))prepareConcreteDetail();
   if(material.userData.standardToneEnabled)material.userData.standardToneEnabled.value=standard?.endsWith('-abrasive')?1:0;
   material.userData.colourmixAtlasUniform ||= {value:0};material.userData.colourmixAtlasUniform.value=amberVariation(id)?2:usesPhotoAtlas(id)?1:0;
   if(material.userData.plainPhotoUniform)material.userData.plainPhotoUniform.value=plainPhotoVariation(id)?1:0;

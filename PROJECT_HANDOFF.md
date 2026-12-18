@@ -1,8 +1,19 @@
 # BRIKERS 3D paving configurator
 
-## Resume here · 2026-12-17
+## Resume here · 2026-12-18
 
-### Three yard views · Wider overhead framing
+### Colormix · Fine concrete and closer overhead view
+
+[codex/colormix-concrete](https://github.com/dedebastard/brikers-kiemas/tree/codex/colormix-concrete) starts from [3b0a488](https://github.com/dedebastard/brikers-kiemas/commit/3b0a4889a9e485bc11ce7ef77b719c6be1f0ca28), the released [PR #37](https://github.com/dedebastard/brikers-kiemas/pull/37). In Codex or Claude Code, check main and active PRs before branching and verify Pages after merging.
+
+- Reproduced the coarse red patches with [Polo 300 Mercury](https://dedebastard.github.io/brikers-kiemas/?product=polo300&main=mercury&pattern=half&camera=kerb&kerb=quadro6&border=quadro-grey&colourLayout=single&v=concrete1). Individual photos have different grain sizes. [colourmix-grain.js](colourmix-grain.js) now separates the original broad pigment from fine detail. It limits isolated bright chips against the surrounding tone and samples fine pigment at 2.55× density inside the same atlas cell. The 2048 and 3072 atlases cover the same physical span. Keep the CPU and instanced UV transforms in sync if changing that span.
+- Two scales of concrete supply sand and pores. Red and green store surface slopes, blue controls fine tone and roughness. The shader fades out detail as the projected pixel footprint grows. Silver and Moon retain their own grain maps. [realistic-app.js](realistic-app.js) also applies concrete to Venera, which has a standalone atlas. No catalogue, swatch, geometry or source photo changes. The same material logic covers Colormix kerbs and mixed paving.
+- [Iš viršaus](https://dedebastard.github.io/brikers-kiemas/?product=urban6ModernModel&main=white&pattern=herringbone&camera=overhead&kerb=quadro6&border=quadro-grey&colourLayout=single&v=concrete1) shows 8.1 m vertically at typical desktop ratios, previously 9.7 m. Narrow portrait views cover up to 8.85 m and wide views cap the width at 13.65 m. The planted island and cross path remain visible. Entry script and the two changed modules use `?v=concrete1`.
+- All 37 tests passed in Node 24 with Chromium and Playwright via `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs`. [The Colormix test](tests/colourmix.test.cjs) renders all 96 source fields at Polo 300 scale, measures mean RGB and fine and coarse contrast, then disables the layer and checks for residual changes. [Camera coverage](tests/garden.test.mjs) includes a minimum projected size for a 300 mm unit and verifies the path and garden across 11 aspect ratios.
+- Chromium checks covered camera switching, colour changes, mixed Mercury with White Marble and White Abrasive on Urban 6 Modern, saving and restoring a selection, the cart and reset. The Polo 300 Mercury close-up and white Urban 6 overhead exports matched their settled 16-frame renders.
+- Before future material revisions, compare the two links above, mixed finishes and large formats at the same camera and resolution. Device tests here use viewport emulation and software WebGL. Check performance on physical iOS and Android devices when available.
+
+### Previous release · Three yard views · Wider overhead framing
 
 [codex/yard-three-views](https://github.com/dedebastard/brikers-kiemas/tree/codex/yard-three-views) starts at [bc03521](https://github.com/dedebastard/brikers-kiemas/commit/bc03521886fef54894d963d7e4e7829da1b39d59) from [PR #36](https://github.com/dedebastard/brikers-kiemas/pull/36). In Claude Code or Codex, check current main, open PRs and Pages status before branching.
 

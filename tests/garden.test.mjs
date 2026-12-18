@@ -121,6 +121,9 @@ test('overhead frames planting and paths alongside the drive across screen shape
     camera.lookAt(target);
     camera.updateMatrixWorld();
     const project = (x, z) => new T.Vector3(x, .06, z).project(camera);
+    // The projected length of a 300 mm unit must remain legible alongside the bed.
+    const unit = project(10.5, 3.3).distanceTo(project(10.8, 3.3));
+    assert.ok(unit > .042, 'drive zoom at ' + aspect);
     const landmarks = [['drive', 10.5, 3.3], ['bed', 7.35, 3.4], ['connector', 8, 1.3]];
     if (aspect >= 1.3) landmarks.push(['side path', 3.3, 3.6]);
     for (const [name, x, z] of landmarks) {
