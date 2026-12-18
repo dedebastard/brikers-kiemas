@@ -26,11 +26,12 @@ export function fitHouseShadows(light,mode){
 export function overheadView(aspect){
   const fov=42;
   const portrait=1-THREE.MathUtils.smoothstep(aspect,.55,1.35);
-  // Move in by roughly one sixth. Allow a little more depth on phones
-  // and keep the side walk just inside the left edge on wider tablets.
-  const span=Math.min(8.1+.75*portrait,13.65/aspect);
+  // Keep the cross path in frame as we move closer. Very tall phones
+  // need a little extra width to show the drive and the flower bed together.
+  const narrow=1-THREE.MathUtils.smoothstep(aspect,.4,.52);
+  const span=Math.min(7.25+.8*portrait+.6*narrow,12.25/aspect);
   const height=span/(2*Math.tan(THREE.MathUtils.degToRad(fov/2)));
-  const x=8.32+.63*portrait+.73*THREE.MathUtils.smoothstep(aspect,1.3,1.6);
+  const x=7.87+1.13*portrait+THREE.MathUtils.smoothstep(aspect,1.3,1.65);
   const target=new THREE.Vector3(x,.06,Math.min(4.2,.46*span+.48));
   const offset=new THREE.Vector3(.012,1,.123).multiplyScalar(height);
   return {target,offset,fov};
