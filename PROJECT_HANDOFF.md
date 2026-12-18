@@ -2,7 +2,14 @@
 
 ## Resume here · 2026-12-18
 
-### Colormix · Fine concrete and closer overhead view
+### Overhead camera · Follow-up zoom
+
+[codex/overhead-camera](https://github.com/dedebastard/brikers-kiemas/tree/codex/overhead-camera) builds on [PR #38](https://github.com/dedebastard/brikers-kiemas/pull/38), commit `c002e1c`. Check the latest main and open PRs before branching in Codex or Claude Code.
+
+- Only [Iš viršaus](https://dedebastard.github.io/brikers-kiemas/?product=polo300&main=silver&pattern=half&camera=overhead&kerb=quadro6&border=quadro-grey&colourLayout=single&v=top2) changes. The nominal vertical span in [overheadView](scene-quality.js) drops from 8.1 to 7.25 m, making the pavers about 12% larger at the reference aspect ratio. Width is capped at 12.25 m. Extra space on tall screens and a lateral adjustment on tablets keep the drive, cross path and planting visible. The import map now loads `scene-quality.js?v=top2`.
+- All 37 tests passed using `node --test --test-concurrency=1 tests/*.cjs tests/*.mjs`. [The camera test](tests/garden.test.mjs) measures projected paver width across 14 aspect ratios, including 1720 × 1038. Chromium checks used Polo 300 Silver at 1520 × 760, 390 × 844, 820 × 1180 and 1024 × 768 and switched through all three views. These are emulated viewports. Recheck on physical phones when available.
+
+### Previous release · Colormix · Fine concrete and closer overhead view
 
 [codex/colormix-concrete](https://github.com/dedebastard/brikers-kiemas/tree/codex/colormix-concrete) starts from [3b0a488](https://github.com/dedebastard/brikers-kiemas/commit/3b0a4889a9e485bc11ce7ef77b719c6be1f0ca28), the released [PR #37](https://github.com/dedebastard/brikers-kiemas/pull/37). In Codex or Claude Code, check main and active PRs before branching and verify Pages after merging.
 

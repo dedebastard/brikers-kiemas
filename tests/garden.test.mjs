@@ -114,7 +114,7 @@ test('the overview frames the comparison area from portrait to ultra-wide', () =
 });
 
 test('overhead frames planting and paths alongside the drive across screen shapes', () => {
-  for (const aspect of [.4, .53, .6, .84, 1, 1.3, 1.58, 1.8, 2.4, 2.9, 3.56]) {
+  for (const aspect of [.4, .46, .53, .6, .84, 1, 1.3, 1.45, 1.58, 1720/1038, 1.8, 2.4, 2.9, 3.56]) {
     const { target, offset, fov } = overheadView(aspect);
     const camera = new T.PerspectiveCamera(fov, aspect, .025, 250);
     camera.position.copy(offset).add(target);
@@ -122,8 +122,11 @@ test('overhead frames planting and paths alongside the drive across screen shape
     camera.updateMatrixWorld();
     const project = (x, z) => new T.Vector3(x, .06, z).project(camera);
     // The projected length of a 300 mm unit must remain legible alongside the bed.
-    const unit = project(10.5, 3.3).distanceTo(project(10.8, 3.3));
-    assert.ok(unit > .042, 'drive zoom at ' + aspect);
+    const unitWidth = Math.abs(project(10.8, 3.3).x - project(10.5, 3.3).x) / 2;
+    assert.ok(unitWidth > .024, 'drive zoom at ' + aspect);
+    if (aspect >= .53 && aspect <= 1.65) {
+      assert.ok(unitWidth * aspect > .036, 'drive zoom relative to height at ' + aspect);
+    }
     const landmarks = [['drive', 10.5, 3.3], ['bed', 7.35, 3.4], ['connector', 8, 1.3]];
     if (aspect >= 1.3) landmarks.push(['side path', 3.3, 3.6]);
     for (const [name, x, z] of landmarks) {
